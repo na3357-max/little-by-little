@@ -11,7 +11,7 @@ if (!app.UI.wishSel) app.UI.wishSel = new Set();
 
 function habitBlock(h) {
   const trialEnd = h.startDate && h.trialDays ? diffDays(h.startDate, app.today) : null;
-  const trial = h.status === 'maintenance' ? '維持中'
+  const trial = h.status === 'maintenance' ? '已畢業' : h.status === 'paused' ? '暫停中'
     : h.startDate > app.today ? `${h.startDate.slice(5).replace('-', '/')} 開始`
       : trialEnd != null && trialEnd < h.trialDays ? `試行第 ${trialEnd + 1}/${h.trialDays} 天` : '進行中';
   return `<div class="sheet">
