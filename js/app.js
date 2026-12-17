@@ -34,8 +34,10 @@ function render() {
   const ae = document.activeElement;
   const keep = ae && $main.contains(ae) && ae.dataset && ae.dataset.act ? `[data-act="${ae.dataset.act}"]${ae.dataset.id ? `[data-id="${ae.dataset.id}"]` : ''}${ae.dataset.v ? `[data-v="${ae.dataset.v}"]` : ''}` : null;
   $main.innerHTML = view.render();
-  $nav.innerHTML = ROUTES.map((r, i) => `<button class="${app.UI.tab === r ? 'active' : ''}" data-act="goto" data-tab="${r}" ${app.UI.tab === r ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[i]}</svg>${NAV_LABELS[i]}</button>`).join('');
-  $head.innerHTML = app.UI.tab === 'today' ? `<button class="iconbtn gear" data-act="open-settings" aria-label="設定">${ICON.gear}</button>` : '';
+  // 手繪導覽圖示（符號在 index.html 的 #defs）；目前頁面後面有一道螢光筆
+  const NAV_SYM = ['i-today', 'i-pool', 'i-plan', 'i-book'];
+  $nav.innerHTML = ROUTES.map((r, i) => { const on = app.UI.tab === r; return `<button class="${on ? 'active' : ''}" data-act="goto" data-tab="${r}" ${on ? 'aria-current="page"' : ''}><span class="nav-ic">${on ? '<svg class="hl" viewBox="0 0 48 28" preserveAspectRatio="none" aria-hidden="true"><path d="M4 9c10-4 30-5 40-2 2 5 1 10-1 13-12 3-28 3-38 0-3-4-3-8-1-11z" fill="#F4D76B" filter="url(#hlfx)"/></svg>' : ''}<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><use href="#${NAV_SYM[i]}"/></g></svg></span>${NAV_LABELS[i]}</button>`; }).join('');
+  $head.innerHTML = app.UI.tab === 'today' ? `<button class="iconbtn gear" data-act="open-settings" aria-label="設定"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><use href="#i-gear"/></g></svg></button>` : '';
   if (keep) { const n = $main.querySelector(keep); if (n) n.focus({ preventScroll: true }); }
 }
 

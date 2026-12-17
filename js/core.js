@@ -126,11 +126,25 @@ export function cleanSchedule(s) {
   return out;
 }
 
+export function archiveEnd(h) {
+  const y = addDays(app.today, -1);
+  return y < h.startDate ? addDays(h.startDate, -1) : y;
+}
+
 export function setHabitStatus(habitId, status) {
   commit((S) => {
     const h = S.habits.find((x) => x.id === habitId);
+    const prev = h.status;
+    // 從暫停恢復：把暫停期間記下來，統計時不算未完成
+    if (prev === 'paused' && status !== 'paused' && h.pausedFrom) {
+      const to = addDays(app.today, -1);
+      if (to >= h.pausedFrom) (h.pauses = h.pauses || []).push({ from: h.pausedFrom, to });
+      delete h.pausedFrom;
+    }
+    if (status === 'paused' && prev !== 'paused') h.pausedFrom = app.today;
     h.status = status;
-    h.endDate = status === 'archived' ? (app.today < h.startDate ? h.startDate : app.today) : null;
+    // 封存當天起就不出現：最後有效日＝昨天（還沒開始的習慣則是開始日前一天，等於從沒排過）
+    h.endDate = status === 'archived' ? archiveEnd(h) : null;
     touch(h);
   });
 }

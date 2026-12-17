@@ -7,7 +7,7 @@ export const NAV_ICONS = [
   '<path d="M12 22V10m0 3C4 12 3 5 3 5c7 0 9 5 9 8zm0-2c1-5 5-8 9-8 0 6-5 9-9 8z"/>',
   '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 10h18m-13 4h3m3 0h3m-9 4h3"/>',
 ];
-export const NAV_LABELS = ['今天', '待辦池', '月計畫', '紀錄'];
+export const NAV_LABELS = ['今天', '待辦池', '月計畫', '成長手帳'];
 export const ROUTES = ['today', 'pool', 'plan', 'record'];
 
 export const ICON = {

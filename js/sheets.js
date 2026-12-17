@@ -1,7 +1,7 @@
 // 底部面板（編輯、匯入、審核、設定）。表單值以 data-bind 綁在 sheet.args.form，重繪不會遺失輸入。
 import {
   app, commit, openSheet, closeSheet, touch, dayPlanOf, availableOf, capOf, defaultMinutes, habitItemsFor, setHabitLog,
-  saveHabit, setHabitStatus, cleanSchedule as cleanSched, updateTask, scheduleTasks, toggleTaskDone, archiveTasks, addTask, activeGoals, habitsOfGoal,
+  saveHabit, setHabitStatus, archiveEnd, cleanSchedule as cleanSched, updateTask, scheduleTasks, toggleTaskDone, archiveTasks, addTask, activeGoals, habitsOfGoal,
   newHabitCount, acceptDraft, monthNow, getLog,
 } from './core.js';
 import { esc, toast, askConfirm, downloadFile, copyText, sticker, ARROW } from './ui.js';
@@ -476,7 +476,8 @@ export const SHEETS = {
       ${field('習慣名稱', input('title', f.title, 'placeholder="例如：睡前閱讀" autocomplete="off" enterkeyhint="done"'))}
       ${h ? more : `<button type="button" class="disclosure" data-act="he-more" aria-expanded="${a.more}">${a.more ? '收起設定' : '更多設定：頻率、時間、習慣堆疊、最低版本'}</button>${a.more ? more : `<p class="tiny">預設：每天、從今天開始、時間待估。</p>`}`}
       <button class="btn" data-act="he-save">${h ? '儲存' : '新增習慣'}</button>
-      ${h ? `<div class="row-btns two" style="margin-top:8px">${h.status === 'maintenance' ? '<button class="btn secondary" data-act="he-status" data-v="active">改回培養中</button>' : '<button class="btn secondary" data-act="he-status" data-v="maintenance">已經自然了，轉為維持</button>'}<button class="btn secondary" data-act="he-status" data-v="archived">封存（停止）</button></div>` : ''}`;
+      ${h ? `<div class="row-btns two" style="margin-top:8px">${h.status === 'paused' ? '<button class="btn secondary" data-act="he-status" data-v="active">恢復，回到今天</button>' : '<button class="btn secondary" data-act="he-status" data-v="paused">先暫停</button>'}${h.status === 'maintenance' ? '<button class="btn secondary" data-act="he-status" data-v="active">改回培養中</button>' : '<button class="btn secondary" data-act="he-status" data-v="maintenance">已經自然了，畢業</button>'}</div>
+      <div class="row-btns" style="margin-top:8px"><button class="btn secondary" data-act="he-status" data-v="archived">封存（停止，紀錄保留）</button></div>` : ''}`;
     },
     actions: {
       'he-more'() { A().more = !A().more; rerender(); },
@@ -494,6 +495,7 @@ export const SHEETS = {
         const v = el.dataset.v; const id = A().id;
         if (v === 'archived' && !(await askConfirm('封存後不再出現在今天，過去紀錄會保留。', { ok: '封存' }))) return;
         setHabitStatus(id, v); closeSheet();
+        toast({ paused: '已暫停，今天起不會出現', active: '已恢復，會照頻率出現在今天', maintenance: '已畢業，轉為維持', archived: '已封存，過去紀錄都還在' }[v] || '已更新');
       },
     },
   },
@@ -546,7 +548,7 @@ export const SHEETS = {
           g.status = v === 'archive' ? 'archived' : 'completed'; touch(g);
           for (const h of S.habits) {
             if (h.goalId !== id || h.status === 'archived') continue;
-            if (v === 'maintain') { h.status = 'maintenance'; h.goalId = null; h.formerGoalId = id; } else { h.status = 'archived'; h.endDate = app.today < h.startDate ? h.startDate : app.today; }
+            if (v === 'maintain') { h.status = 'maintenance'; h.goalId = null; h.formerGoalId = id; } else { h.status = 'archived'; h.endDate = archiveEnd(h); }
             touch(h);
           }
         });

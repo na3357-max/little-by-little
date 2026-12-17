@@ -30,7 +30,11 @@ export function habitVersionAt(habit, date) {
 export function habitActiveOn(habit, date) {
   if (!habit.startDate || date < habit.startDate) return false;
   if (habit.endDate && date > habit.endDate) return false;
+  // 封存：endDate 是最後一個有效日（封存時設成前一天），之後不再出現；沒有 endDate 的封存視為全部停用
   if (habit.status === 'archived' && !habit.endDate) return false;
+  // 暫停：從暫停那天起不出現；恢復後，暫停期間也不算該做的日子
+  if (habit.status === 'paused' && date >= (habit.pausedFrom || '0000-00-00')) return false;
+  if (habit.pauses && habit.pauses.some((p) => date >= p.from && date <= p.to)) return false;
   return true;
 }
 
