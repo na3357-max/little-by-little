@@ -40,14 +40,20 @@ export function taskRow(t, opts = {}) {
   if (f.overdue) meta.push(`<em class="warn">逾期 ${-diffDays(app.today, t.dueDate)} 天</em>`);
   else if (f.dueToday) meta.push('<em class="warn">今天截止</em>');
   else if (t.dueDate && t.status !== 'done') meta.push('截止 ' + relLabel(t.dueDate, app.today));
-  if (opts.showSched && t.scheduledDate) meta.push(t.scheduledDate === app.today ? '已排今天' : (t.scheduledDate < app.today ? `原排 ${relLabel(t.scheduledDate, app.today)}` : '排在 ' + relLabel(t.scheduledDate, app.today)));
-  const checkAct = opts.pool ? (app.UI.poolMulti ? 'pool-sel' : 'pool-today') : 'task-done';
-  const checked = opts.pool ? (app.UI.poolMulti ? app.UI.poolSel.has(t.id) : t.scheduledDate === app.today) : done;
-  const label = opts.pool ? (app.UI.poolMulti ? '選取' : (checked ? '取消今天' : '安排到今天')) : (done ? '取消完成' : '完成事項');
-  return `<div class="task ${done ? 'done' : ''} ${opts.pool && app.UI.poolMulti ? 'multi' : ''}">
-    <button class="check ${opts.pool && !app.UI.poolMulti ? 'plan' : ''}" data-act="${checkAct}" data-id="${t.id}" aria-label="${label}" aria-pressed="${checked}">${checked ? '✓' : ''}</button>
+  if (opts.showSched && t.scheduledDate && !(opts.pool && t.scheduledDate === app.today)) meta.push(t.scheduledDate === app.today ? '已排今天' : (t.scheduledDate < app.today ? `原排 ${relLabel(t.scheduledDate, app.today)}` : '排在 ' + relLabel(t.scheduledDate, app.today)));
+  const multi = opts.pool && app.UI.poolMulti;
+  // 待辦池：左邊方框＝完成（和「今天」一樣），右邊「今天」＝加入今天；兩件事分開
+  const checkAct = multi ? 'pool-sel' : opts.pool ? 'pool-done' : 'task-done';
+  const checked = multi ? app.UI.poolSel.has(t.id) : done;
+  const label = multi ? `選取：${t.title}` : (done ? `取消完成：${t.title}` : `完成：${t.title}`);
+  const mins = Number.isFinite(t.estimateMinutes) ? t.estimateMinutes + ' 分' : '待估';
+  if (opts.pool) meta.push(mins);
+  const onToday = t.scheduledDate === app.today;
+  const todayBtn = opts.pool && !multi ? `<button class="today-tog ${onToday ? 'on' : ''}" data-act="pool-today" data-id="${t.id}" aria-pressed="${onToday}" aria-label="${onToday ? '已在今天，點一下退回池裡' : '加入今天'}：${esc(t.title)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${onToday ? '<path class="sunfill" d="M12 8.4c2-.1 3.6 1.5 3.6 3.5 0 2-1.6 3.6-3.6 3.6-2 .1-3.6-1.5-3.6-3.5-.1-2 1.5-3.6 3.6-3.6z"/>' : ''}<g filter="url(#pencil)"><use href="#i-sun"/></g></svg><span>${onToday ? '今天' : '＋今天'}</span></button>` : '';
+  return `<div class="task ${done ? 'done' : ''} ${multi ? 'multi' : ''} ${opts.pool ? 'pool-row' : ''} ${opts.pool && onToday ? 'is-today' : ''}">
+    <button class="check ${multi ? 'plan' : ''}" data-act="${checkAct}" data-id="${t.id}" aria-label="${esc(label)}" aria-pressed="${checked}">${checked ? '✓' : ''}</button>
     <button class="text" data-act="task-edit" data-id="${t.id}"><strong>${t.importance === 'high' ? '<span class="imp" aria-label="重要">★</span>' : ''}${esc(t.title)}</strong><span class="small">${meta.join(' · ')}</span></button>
-    <span class="minute">${Number.isFinite(t.estimateMinutes) ? t.estimateMinutes + ' 分' : '待估'}</span>
+    ${opts.pool ? todayBtn : `<span class="minute">${mins}</span>`}
     ${opts.drag ? `<button class="drag-handle" data-drag="${t.id}" aria-label="調整順序：${esc(t.title)}（可拖曳，或用上下鍵）">${ICON.grip}</button>` : ''}
   </div>`;
 }

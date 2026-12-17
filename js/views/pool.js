@@ -7,19 +7,29 @@ const FILTERS = [['all', '全部'], ['today', '已選今天'], ['later', '已排
 
 const matcher = () => { const q = app.UI.poolSearch.trim().toLowerCase(); return (t) => !q || t.title.toLowerCase().includes(q) || (t.category || '').toLowerCase().includes(q); };
 
+/* 記事本分成三段：今天要做／排在之後／還沒安排。篩選只是決定顯示哪幾段 */
+const GROUPS = [
+  ['today', '今天要做', '按右邊「今天」可以退回池裡', (t, d) => t.scheduledDate === d],
+  ['later', '排在之後', '', (t, d) => t.scheduledDate && t.scheduledDate !== d],
+  ['inbox', '還沒安排', '想好哪天做，按「＋今天」或點進去排日期', (t) => !t.scheduledDate],
+];
+
 /** 未完成列表（搜尋時只更新這一塊，避免輸入框被重建、手機鍵盤收起） */
 function rowsHTML() {
   const U = app.UI; const today = app.today; const match = matcher();
-  const filtered = poolOrder(app.S.tasks.filter((t) => {
-    if (t.status === 'done' || t.status === 'archived' || !match(t)) return false;
-    if (U.poolFilter === 'today') return t.scheduledDate === today;
-    if (U.poolFilter === 'later') return t.scheduledDate && t.scheduledDate !== today;
-    if (U.poolFilter === 'inbox') return !t.scheduledDate;
-    return true;
-  }), today);
-  return filtered.length ? filtered.map((t) => U.poolMulti ? taskRow(t, { pool: true, showSched: true })
-    : `<div class="swipe" data-swipe="${t.id}"><div class="swipe-bg" aria-hidden="true">${ICON.trash}<span>刪除</span></div>${taskRow(t, { pool: true, showSched: true, drag: true })}</div>`).join('')
-    : `<p class="empty">${U.poolSearch.trim() ? '找不到符合的事情。' : U.poolFilter === 'all' ? '池子是空的，想到什麼就丟進來。' : '這裡目前沒有事情。'}</p>`;
+  const open = app.S.tasks.filter((t) => t.status !== 'done' && t.status !== 'archived' && match(t));
+  const row = (t) => U.poolMulti ? taskRow(t, { pool: true, showSched: true })
+    : `<div class="swipe" data-swipe="${t.id}"><div class="swipe-bg" aria-hidden="true">${ICON.trash}<span>刪除</span></div>${taskRow(t, { pool: true, showSched: true, drag: true })}</div>`;
+  const parts = GROUPS.filter(([k]) => U.poolFilter === 'all' || U.poolFilter === k).map(([k, name, hint, test]) => {
+    const list = poolOrder(open.filter((t) => test(t, today)), today);
+    if (!list.length && U.poolFilter === 'all') return '';
+    return `<section class="pad-group g-${k}">
+      <h3 class="pad-h"><span class="hand">${name}</span><span class="pad-n">${list.length}</span></h3>
+      <div class="rows">${list.length ? list.map(row).join('') : '<p class="empty">這裡目前沒有事情。</p>'}</div>
+      ${hint && list.length && !U.poolMulti ? `<p class="pad-hint">${hint}</p>` : ''}
+    </section>`;
+  }).join('');
+  return parts || `<p class="empty pad-empty">${U.poolSearch.trim() ? '找不到符合的事情。' : '池子是空的，想到什麼就寫下來。'}</p>`;
 }
 
 export function render() {
@@ -32,17 +42,18 @@ export function render() {
   const overdue = open.filter((t) => taskFlags(t, today).overdue).length;
   const sel = U.poolSel.size;
 
-  return `<div class="date">事情先放在這裡</div>
-  <h1>待辦池</h1>
-  <form class="form" data-form="pool-add"><input name="title" aria-label="新待辦" placeholder="突然想到什麼要做？" autocomplete="off" enterkeyhint="done"><button type="submit" aria-label="新增待辦">＋</button></form>
-  <div class="chips">${FILTERS.map(([k, v]) => `<button class="chip ${U.poolFilter === k ? 'active' : ''}" data-act="pool-filter" data-v="${k}" aria-pressed="${U.poolFilter === k}">${v}<span class="cnt">${count(k)}</span></button>`).join('')}</div>
-  <div class="section-head"><h2>未完成事項</h2><div class="head-right">${overdue ? `<span class="tag warn">逾期 ${overdue}</span>` : ''}<button class="iconbtn ${U.poolSearchOpen ? 'on' : ''}" data-act="pool-search-toggle" aria-label="搜尋" aria-pressed="${U.poolSearchOpen}">${ICON.search}</button><button class="subbtn" data-act="pool-multi">${U.poolMulti ? '結束多選' : '多選'}</button></div></div>
+  return `<div class="pool-head"><h1 class="hand page-title">待辦池</h1><span class="hand thin muted">想到就先寫下來</span></div>
+  <form class="write-line" data-form="pool-add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><use href="#i-plus"/></g></svg><input name="title" aria-label="新待辦" placeholder="寫下一件事…" autocomplete="off" enterkeyhint="done"><button type="submit" class="linkbtn strong">放進池裡</button></form>
+  <div class="tabs-line" role="group" aria-label="篩選">${FILTERS.map(([k, v]) => `<button class="tabw ${U.poolFilter === k ? 'active' : ''}" data-act="pool-filter" data-v="${k}" aria-pressed="${U.poolFilter === k}">${v}<span class="cnt">${count(k)}</span></button>`).join('')}</div>
+  <div class="pool-tools">${overdue ? `<span class="warn-note">有 ${overdue} 件逾期</span>` : '<span></span>'}<div class="head-right"><button class="iconbtn ${U.poolSearchOpen ? 'on' : ''}" data-act="pool-search-toggle" aria-label="搜尋" aria-pressed="${U.poolSearchOpen}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><use href="#i-search"/></g></svg></button><button class="linkbtn" data-act="pool-multi">${U.poolMulti ? '結束多選' : '多選'}</button></div></div>
   ${U.poolSearchOpen ? `<div class="searchbox"><input type="search" data-input="pool-search" value="${esc(U.poolSearch)}" placeholder="搜尋事情或分類" aria-label="搜尋待辦"></div>` : ''}
-  <div class="rows" id="pool-rows">${rowsHTML()}</div>
-  ${U.poolMulti ? '' : '<p class="note">勾選代表加入今天，不代表已完成。點事情可以設定分類、估時、截止日和預定處理日。</p>'}
+  <div class="notepad">
+    <div id="pool-rows">${rowsHTML()}</div>
+  </div>
+  ${U.poolMulti ? '' : '<p class="note">左邊方框＝做完了；右邊「今天」＝排進今天。往右滑可以刪除，按住 ≡ 可以調整順序。</p>'}
   <button class="disclosure" data-act="pool-closed" aria-expanded="${U.poolShowClosed}">已完成／封存（${closed.length}）</button>
-  ${U.poolShowClosed ? `<div class="rows closed">${closed.slice(0, 60).map((t) => `<div class="task done"><div class="text"><strong>${esc(t.title)}</strong><span class="small">${t.status === 'done' ? '已完成' + (t.completedDate ? ' · ' + t.completedDate.slice(5).replace('-', '/') : '') : '已封存'} · ${esc(t.category)}</span></div><button class="subbtn" data-act="pool-restore" data-id="${t.id}">${t.status === 'done' ? '改回未完成' : '還原'}</button></div>`).join('') || '<p class="empty">沒有紀錄。</p>'}</div>` : ''}
-  <button class="btn" data-act="goto" data-tab="today" style="margin-top:18px">看看今日安排</button>
+  ${U.poolShowClosed ? `<div class="rows closed">${closed.slice(0, 60).map((t) => `<div class="task done"><div class="text"><strong>${esc(t.title)}</strong><span class="small">${t.status === 'done' ? '已完成' + (t.completedDate ? ' · ' + t.completedDate.slice(5).replace('-', '/') : '') : '已封存'} · ${esc(t.category)}</span></div><button class="linkbtn" data-act="pool-restore" data-id="${t.id}">${t.status === 'done' ? '改回未完成' : '還原'}</button></div>`).join('') || '<p class="empty">沒有紀錄。</p>'}</div>` : ''}
+  <button class="linkbtn back-today" data-act="goto" data-tab="today">回到今天 →</button>
   ${U.poolMulti ? `<div class="multibar" role="toolbar" aria-label="多選操作"><span>${sel ? `已選 ${sel} 件` : '點選事情'}</span>
     <button data-act="multi-today" ${sel ? '' : 'disabled'}>加入今天</button><button data-act="multi-date" ${sel ? '' : 'disabled'}>改日期</button><button data-act="multi-done" ${sel ? '' : 'disabled'}>完成</button><button data-act="multi-archive" ${sel ? '' : 'disabled'}>封存</button></div>` : ''}`;
 }
@@ -61,6 +72,12 @@ export const actions = {
       if (taskFlags(t, app.today).dueToday) toast('這件今天截止，先退回池裡；記得另外協商或安排。');
       scheduleTasks([t.id], null);
     } else scheduleTasks([t.id], app.today);
+  },
+  'pool-done'(el) {
+    const id = el.dataset.id; const t = app.S.tasks.find((x) => x.id === id); if (!t) return;
+    toggleTaskDone(id);
+    const nm = t.title.length > 12 ? t.title.slice(0, 12) + '…' : t.title;
+    toast(`做完了「${nm}」，移到已完成`, { label: '復原', run: () => toggleTaskDone(id) });
   },
   'pool-sel'(el) { const s = app.UI.poolSel; s.has(el.dataset.id) ? s.delete(el.dataset.id) : s.add(el.dataset.id); app.render(); },
   'pool-multi'() { app.UI.poolMulti ? endMulti() : (app.UI.poolMulti = true); app.render(); },
