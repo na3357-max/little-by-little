@@ -206,7 +206,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) return; reloading = true; location.reload(); });
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
     swReg = reg;
-    const offer = () => toast('有新版本可以使用（資料不受影響）', { label: '更新', run: () => app.applyUpdate() });
+    const offer = () => toast('有新版本可以使用（資料不受影響）', { label: '更新', sticky: true, run: () => app.applyUpdate() });
     if (reg.waiting && navigator.serviceWorker.controller) offer();
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;

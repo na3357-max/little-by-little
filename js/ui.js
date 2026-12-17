@@ -57,7 +57,7 @@ export function toast(msg, action) {
   el.classList.add('show');
   el.onclick = (e) => { if (e.target.closest('[data-toast-act]') && action) { action.run(); hide(); } };
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hide, action ? 5200 : 2600);
+  if (!(action && action.sticky)) toastTimer = setTimeout(hide, action ? 5200 : 2600); // sticky：一直留著直到按下（例如「有新版本」）
   function hide() { el.classList.remove('show'); el.hidden = true; }
 }
 
