@@ -23,6 +23,11 @@ test('月份天數與月份加減', () => { eq(D.daysInMonth('2028-02'), 29); eq
 test('isKey 拒絕不存在的日期', () => { ok(D.isKey('2027-01-31')); ok(!D.isKey('2027-02-30')); ok(!D.isKey('2027-1-3')); });
 
 /* 容量 */
+test('待辦池順序：新加的（沒排過）在最上面；排過的照拖曳順序', () => {
+  const T = (id, order, extra = {}) => ({ id, title: id, status: 'inbox', createdAt: '2026-12-01T00:00:00Z', ...(order == null ? {} : { order }), ...extra });
+  const out = L.poolOrder([T('a', 2), T('b', 0), T('new'), T('c', 1)], '2026-12-17').map((t) => t.id);
+  eq(out.join(','), 'new,b,c,a');
+});
 test('容量 floor(T×0.8)', () => { eq(L.capacityOf(60), 48); eq(L.capacityOf(45), 36); eq(L.capacityOf(37), 29); eq(L.capacityOf(0), 0); eq(L.capacityOf(100, 0.25), 75); });
 test('可用時間：當日覆寫優先，否則平日／假日', () => {
   const s = { weekdayMinutes: 60, weekendMinutes: 120 };
