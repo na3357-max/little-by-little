@@ -2,7 +2,7 @@
 import { todayKey, monthOf, addDays, isWeekend } from './date.js';
 import { saveState, nowISO, uid } from './store.js';
 import { toast } from './ui.js';
-import { habitEntry, indexLogs, logKey, availableFor, capacityOf, weekExecCount } from './logic.js';
+import { habitEntry, indexLogs, logKey, availableFor, capacityOf, weekExecCount, poolOrder } from './logic.js';
 
 export const app = {
   S: null,
@@ -172,6 +172,28 @@ export function toggleTaskDone(id) {
 }
 export function archiveTasks(ids) {
   commit((S) => { for (const id of ids) { const t = S.tasks.find((x) => x.id === id); if (t) { t.statusBeforeArchive = t.status; t.status = 'archived'; touch(t); } } });
+}
+/** 刪除待辦（從資料移除）；回傳被刪的項目與原位置，供「復原」放回 */
+export function deleteTasks(ids) {
+  const set = new Set(ids);
+  return commit((S) => {
+    const removed = [];
+    S.tasks.forEach((t, i) => { if (set.has(t.id)) removed.push({ t, i }); });
+    S.tasks = S.tasks.filter((t) => !set.has(t.id));
+    return removed;
+  });
+}
+/** 待辦池拖曳排序：ids 是目前畫面上（可能有篩選）的新順序；沒顯示的事情維持原本位置 */
+export function reorderTasks(ids) {
+  commit((S) => {
+    const open = poolOrder(S.tasks.filter((t) => t.status !== 'done' && t.status !== 'archived'), app.today);
+    const vis = new Set(ids); const byId = new Map(open.map((t) => [t.id, t]));
+    let k = 0;
+    open.map((t) => (vis.has(t.id) ? byId.get(ids[k++]) : t)).forEach((t, i) => { if (t && t.order !== i) { t.order = i; touch(t); } });
+  });
+}
+export function undeleteTasks(removed) {
+  commit((S) => { for (const { t, i } of removed) if (!S.tasks.some((x) => x.id === t.id)) S.tasks.splice(Math.min(i, S.tasks.length), 0, t); });
 }
 export function restoreTask(id) {
   commit((S) => { const t = S.tasks.find((x) => x.id === id); t.status = t.scheduledDate ? 'scheduled' : 'inbox'; t.completedAt = null; touch(t); });

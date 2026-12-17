@@ -193,6 +193,12 @@ export function sortByUrgency(list, today) {
     || (a.createdAt || '').localeCompare(b.createdAt || ''));
 }
 
+/** 待辦池順序：還沒排過的（新加的）放最上面、依緊急度；排過的依使用者拖曳的順序 */
+export function poolOrder(list, today) {
+  const urg = sortByUrgency(list, today);
+  return [...urg.filter((t) => !Number.isFinite(t.order)), ...urg.filter((t) => Number.isFinite(t.order)).sort((a, b) => a.order - b.order)];
+}
+
 /** 今日推薦：一件重要的事＋最多兩件「有餘力」（疲累時不推額外） */
 export function suggestTasks(tasks, today, energy, remaining) {
   const pool = tasks.filter((t) => {
