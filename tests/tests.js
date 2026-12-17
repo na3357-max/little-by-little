@@ -28,6 +28,17 @@ test('待辦池順序：新加的（沒排過）在最上面；排過的照拖�
   const out = L.poolOrder([T('a', 2), T('b', 0), T('new'), T('c', 1)], '2026-12-17').map((t) => t.id);
   eq(out.join(','), 'new,b,c,a');
 });
+test('封存當天起不再出現在今天，之前的日子保留', () => {
+  // 12/17 封存 → 最後有效日是 12/16
+  const h = { startDate: '2026-12-01', endDate: '2026-12-16', status: 'archived' };
+  ok(L.habitActiveOn(h, '2026-12-16')); ok(!L.habitActiveOn(h, '2026-12-17')); ok(!L.habitActiveOn(h, '2026-12-18'));
+});
+test('暫停期間不出現；恢復後暫停的日子也不算該做', () => {
+  ok(!L.habitActiveOn({ startDate: '2026-12-01', status: 'paused', pausedFrom: '2026-12-10' }, '2026-12-12'));
+  ok(L.habitActiveOn({ startDate: '2026-12-01', status: 'paused', pausedFrom: '2026-12-10' }, '2026-12-09'));
+  const r = { startDate: '2026-12-01', status: 'active', pauses: [{ from: '2026-12-10', to: '2026-12-14' }] };
+  ok(!L.habitActiveOn(r, '2026-12-12')); ok(L.habitActiveOn(r, '2026-12-15'));
+});
 test('容量 floor(T×0.8)', () => { eq(L.capacityOf(60), 48); eq(L.capacityOf(45), 36); eq(L.capacityOf(37), 29); eq(L.capacityOf(0), 0); eq(L.capacityOf(100, 0.25), 75); });
 test('可用時間：當日覆寫優先，否則平日／假日', () => {
   const s = { weekdayMinutes: 60, weekendMinutes: 120 };
