@@ -48,6 +48,7 @@ export function taskRow(t, opts = {}) {
     <button class="check ${opts.pool && !app.UI.poolMulti ? 'plan' : ''}" data-act="${checkAct}" data-id="${t.id}" aria-label="${label}" aria-pressed="${checked}">${checked ? '✓' : ''}</button>
     <button class="text" data-act="task-edit" data-id="${t.id}"><strong>${t.importance === 'high' ? '<span class="imp" aria-label="重要">★</span>' : ''}${esc(t.title)}</strong><span class="small">${meta.join(' · ')}</span></button>
     <span class="minute">${Number.isFinite(t.estimateMinutes) ? t.estimateMinutes + ' 分' : '待估'}</span>
+    ${opts.drag ? `<button class="drag-handle" data-drag="${t.id}" aria-label="調整順序：${esc(t.title)}（可拖曳，或用上下鍵）">${ICON.grip}</button>` : ''}
   </div>`;
 }
 

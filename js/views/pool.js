@@ -1,6 +1,6 @@
-import { app, commit, openSheet, addTask, scheduleTasks, archiveTasks, restoreTask, toggleTaskDone } from '../core.js';
+import { app, commit, openSheet, addTask, scheduleTasks, archiveTasks, restoreTask, toggleTaskDone, deleteTasks, undeleteTasks, reorderTasks } from '../core.js';
 import { esc, ICON, toast } from '../ui.js';
-import { taskFlags, sortByUrgency } from '../logic.js';
+import { taskFlags, poolOrder } from '../logic.js';
 import { taskRow } from './today.js';
 
 const FILTERS = [['all', '全部'], ['today', '已選今天'], ['later', '已排日期'], ['inbox', '待安排']];
@@ -10,14 +10,15 @@ const matcher = () => { const q = app.UI.poolSearch.trim().toLowerCase(); return
 /** 未完成列表（搜尋時只更新這一塊，避免輸入框被重建、手機鍵盤收起） */
 function rowsHTML() {
   const U = app.UI; const today = app.today; const match = matcher();
-  const filtered = sortByUrgency(app.S.tasks.filter((t) => {
+  const filtered = poolOrder(app.S.tasks.filter((t) => {
     if (t.status === 'done' || t.status === 'archived' || !match(t)) return false;
     if (U.poolFilter === 'today') return t.scheduledDate === today;
     if (U.poolFilter === 'later') return t.scheduledDate && t.scheduledDate !== today;
     if (U.poolFilter === 'inbox') return !t.scheduledDate;
     return true;
   }), today);
-  return filtered.length ? filtered.map((t) => taskRow(t, { pool: true, showSched: true })).join('')
+  return filtered.length ? filtered.map((t) => U.poolMulti ? taskRow(t, { pool: true, showSched: true })
+    : `<div class="swipe" data-swipe="${t.id}"><div class="swipe-bg" aria-hidden="true">${ICON.trash}<span>刪除</span></div>${taskRow(t, { pool: true, showSched: true, drag: true })}</div>`).join('')
     : `<p class="empty">${U.poolSearch.trim() ? '找不到符合的事情。' : U.poolFilter === 'all' ? '池子是空的，想到什麼就丟進來。' : '這裡目前沒有事情。'}</p>`;
 }
 
@@ -75,6 +76,113 @@ export const actions = {
   },
 };
 export { endMulti };
+
+/* ---------- 右滑刪除（只在待辦池、非多選時） ----------
+   往右滑超過約三分之一列寬放開＝刪除（可在提示列按「復原」）；滑不夠會彈回。
+   垂直捲動不受影響（touch-action: pan-y）。 */
+function removeWithUndo(id) {
+  const t = app.S.tasks.find((x) => x.id === id); if (!t) return;
+  const removed = deleteTasks([id]);
+  app.UI.poolSel.delete(id);
+  toast(`已刪除「${t.title.length > 12 ? t.title.slice(0, 12) + '…' : t.title}」`, { label: '復原', run: () => undeleteTasks(removed) });
+}
+
+let sw = null; // { box, row, x0, y0, dx, mode: 'wait'|'h'|'v', w }
+let swallowClick = false;
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+document.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || sw || dg) return;
+  if (e.target.closest && e.target.closest('.drag-handle')) return;
+  const box = e.target.closest && e.target.closest('.swipe');
+  if (!box) return;
+  const row = box.querySelector('.task');
+  sw = { box, row, x0: e.clientX, y0: e.clientY, dx: 0, mode: 'wait', w: box.offsetWidth, id: e.pointerId };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!sw || e.pointerId !== sw.id) return;
+  const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
+  if (sw.mode === 'wait') {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    sw.mode = dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v';
+    if (sw.mode === 'h') { sw.row.style.transition = 'none'; sw.box.classList.add('swiping'); try { sw.box.setPointerCapture(e.pointerId); } catch (_) { /* 舊瀏覽器 */ } }
+  }
+  if (sw.mode !== 'h') return;
+  sw.dx = Math.max(0, dx);
+  sw.row.style.transform = `translateX(${sw.dx}px)`;
+  sw.box.classList.toggle('armed', sw.dx > sw.w * 0.34);
+});
+function endSwipe(e) {
+  if (!sw || (e && e.pointerId !== sw.id)) return;
+  const s = sw; sw = null;
+  if (s.mode === 'wait') return;
+  swallowClick = true; setTimeout(() => { swallowClick = false; }, 350);
+  if (s.mode !== 'h') return;
+  s.row.style.transition = reduced() ? 'none' : 'transform .2s ease';
+  if (s.dx > s.w * 0.34) {
+    s.row.style.transform = `translateX(${s.w}px)`;
+    setTimeout(() => removeWithUndo(s.box.dataset.swipe), reduced() ? 0 : 180);
+  } else {
+    s.row.style.transform = '';
+    s.box.classList.remove('swiping', 'armed');
+  }
+}
+document.addEventListener('pointerup', endSwipe);
+document.addEventListener('pointercancel', endSwipe);
+// 滑動後放開不要被當成「點一下」（避免誤開編輯或誤勾今天）
+document.addEventListener('click', (e) => { if (swallowClick && e.target.closest && e.target.closest('.swipe')) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
+
+/* ---------- 拖曳排序：按住右側 ≡ 上下拖；放開就存（鍵盤：在 ≡ 上按上下鍵） ---------- */
+let dg = null; // { box, list, y0, id }
+const rowsBoxes = (list) => [...list.querySelectorAll(':scope > .swipe')];
+const saveOrder = (list) => reorderTasks(rowsBoxes(list).map((b) => b.dataset.swipe));
+
+document.addEventListener('pointerdown', (e) => {
+  const h = e.target.closest && e.target.closest('.drag-handle');
+  if (!h || e.button !== 0) return;
+  const box = h.closest('.swipe'); if (!box) return;
+  e.preventDefault();
+  dg = { box, list: box.parentElement, y0: e.clientY, id: e.pointerId, moved: false };
+  box.classList.add('dragging');
+  try { h.setPointerCapture(e.pointerId); } catch (_) { /* 舊瀏覽器 */ }
+});
+document.addEventListener('pointermove', (e) => {
+  if (!dg || e.pointerId !== dg.id) return;
+  e.preventDefault();
+  // 靠近上下邊緣時自動捲動
+  const edge = 70; let s = 0;
+  if (e.clientY < edge) s = -8; else if (e.clientY > innerHeight - edge - 72) s = 8;
+  if (s) { const before = scrollY; scrollBy(0, s); dg.y0 -= scrollY - before; }
+  // 手指移得快時一次跨好幾列
+  for (let guard = 0; guard < 50; guard++) {
+    const dy0 = e.clientY - dg.y0;
+    const next = dg.box.nextElementSibling, prev = dg.box.previousElementSibling;
+    if (next && next.classList.contains('swipe') && dy0 > next.offsetHeight / 2) { dg.list.insertBefore(next, dg.box); dg.y0 += next.offsetHeight; dg.moved = true; }
+    else if (prev && prev.classList.contains('swipe') && dy0 < -prev.offsetHeight / 2) { dg.list.insertBefore(dg.box, prev); dg.y0 -= prev.offsetHeight; dg.moved = true; }
+    else break;
+  }
+  const dy = e.clientY - dg.y0;
+  dg.box.style.transform = `translateY(${dy}px)`;
+}, { passive: false });
+function endDrag(e) {
+  if (!dg || (e && e.pointerId !== dg.id)) return;
+  const d = dg; dg = null;
+  d.box.style.transform = ''; d.box.classList.remove('dragging');
+  if (d.moved) saveOrder(d.list);
+}
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
+document.addEventListener('keydown', (e) => {
+  const h = e.target.closest && e.target.closest('.drag-handle');
+  if (!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault();
+  const box = h.closest('.swipe'), list = box.parentElement;
+  const sib = e.key === 'ArrowUp' ? box.previousElementSibling : box.nextElementSibling;
+  if (!sib || !sib.classList.contains('swipe')) return;
+  e.key === 'ArrowUp' ? list.insertBefore(box, sib) : list.insertBefore(sib, box);
+  const id = box.dataset.swipe; saveOrder(list);
+  const again = document.querySelector(`.drag-handle[data-drag="${id}"]`); if (again) again.focus();
+});
 
 export const inputs = {
   'pool-search'(el) {
