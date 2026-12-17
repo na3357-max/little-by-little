@@ -476,7 +476,8 @@ export const SHEETS = {
       ${field('習慣名稱', input('title', f.title, 'placeholder="例如：睡前閱讀" autocomplete="off" enterkeyhint="done"'))}
       ${h ? more : `<button type="button" class="disclosure" data-act="he-more" aria-expanded="${a.more}">${a.more ? '收起設定' : '更多設定：頻率、時間、習慣堆疊、最低版本'}</button>${a.more ? more : `<p class="tiny">預設：每天、從今天開始、時間待估。</p>`}`}
       <button class="btn" data-act="he-save">${h ? '儲存' : '新增習慣'}</button>
-      ${h ? `<div class="row-btns two" style="margin-top:8px">${h.status === 'paused' ? '<button class="btn secondary" data-act="he-status" data-v="active">恢復，回到今天</button>' : '<button class="btn secondary" data-act="he-status" data-v="paused">先暫停</button>'}${h.status === 'maintenance' ? '<button class="btn secondary" data-act="he-status" data-v="active">改回培養中</button>' : '<button class="btn secondary" data-act="he-status" data-v="maintenance">已經自然了，畢業</button>'}</div>
+      ${h && h.status === 'archived' ? `<div class="row-btns" style="margin-top:8px"><button class="btn secondary" data-act="he-status" data-v="active">重新開始（從今天起出現）</button></div>` : ''}
+      ${h && h.status !== 'archived' ? `<div class="row-btns two" style="margin-top:8px">${h.status === 'paused' ? '<button class="btn secondary" data-act="he-status" data-v="active">恢復，回到今天</button>' : '<button class="btn secondary" data-act="he-status" data-v="paused">先暫停</button>'}${h.status === 'maintenance' ? '<button class="btn secondary" data-act="he-status" data-v="active">改回培養中</button>' : '<button class="btn secondary" data-act="he-status" data-v="maintenance">已經自然了，畢業</button>'}</div>
       <div class="row-btns" style="margin-top:8px"><button class="btn secondary" data-act="he-status" data-v="archived">封存（停止，紀錄保留）</button></div>` : ''}`;
     },
     actions: {

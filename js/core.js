@@ -141,6 +141,11 @@ export function setHabitStatus(habitId, status) {
       if (to >= h.pausedFrom) (h.pauses = h.pauses || []).push({ from: h.pausedFrom, to });
       delete h.pausedFrom;
     }
+    // 從封存拿回來：封存期間記成暫停（不算沒做到），從今天起重新出現
+    if (prev === 'archived' && status !== 'archived') {
+      const from = h.endDate ? addDays(h.endDate, 1) : h.startDate; const to = addDays(app.today, -1);
+      if (from <= to) (h.pauses = h.pauses || []).push({ from, to });
+    }
     if (status === 'paused' && prev !== 'paused') h.pausedFrom = app.today;
     h.status = status;
     // 封存當天起就不出現：最後有效日＝昨天（還沒開始的習慣則是開始日前一天，等於從沒排過）
