@@ -4,7 +4,7 @@
   --paper: #FBF9F5; --surface: #FFFEFB; --accent: #F7D766; --tint: #FCF0C6; --sage: #A3B899; --coral: #E0A597;
   --ink: #2F2C28; --muted: #6E6A62; --line: #E4DFD4; --cat: #33302E; --cat-detail: #F8EAD3;
   --accent-line: #CFAE45; --warn: #9A4E3F; --soft: #F3F0E9;
-  --sprite: url('../assets/cat-b-sprite.webp');
+  --sprite: url('../assets/cat-b-sprite.png'); /* 原稿紙底轉透明的版本（線條未重繪），iPhone Safari 不需混合效果 */
   --nav-h: 72px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -46,14 +46,14 @@ p { margin: 0; }
 .hello-msg { font-size: 15px; font-weight: 600; line-height: 1.5; }
 .hello-status { font-size: 13px; color: var(--muted); margin-top: 2px; }
 
-/* 黑貓：直接使用 B 長條賓士貓鉛筆原稿精靈圖（不重繪），以視窗方式取出各姿勢
+/* 黑貓：B 長條賓士貓鉛筆原稿精靈圖（不重繪，只把紙底轉透明），以視窗方式取出各姿勢
    --x --y --w --h：該姿勢在原圖（1536×1024）上的位置；--s：顯示倍率 */
 .cat { width: 112px; height: 124px; flex: none; border: 0; background: transparent; padding: 0; margin: 0 -6px 0 0; display: flex; align-items: flex-end; justify-content: center; }
 .cat-img { --k: 1; display: block; width: calc(var(--w) * var(--s) * var(--k) * 1px); height: calc(var(--h) * var(--s) * var(--k) * 1px);
   background-image: var(--sprite); background-repeat: no-repeat;
   background-size: calc(1536px * var(--s) * var(--k)) auto;
   background-position: calc(var(--x) * var(--s) * var(--k) * -1px) calc(var(--y) * var(--s) * var(--k) * -1px);
-  mix-blend-mode: multiply; filter: brightness(1.09); transform-origin: 50% 100%; }
+  transform-origin: 50% 100%; }
 .cat.idle .cat-img { --x: 145; --y: 14; --w: 257; --h: 489; --s: .245; }
 .cat.poke .cat-img { --x: 602; --y: 17; --w: 313; --h: 483; --s: .245; }
 .cat.lean .cat-img { --x: 1007; --y: 108; --w: 425; --h: 397; --s: .245; }
@@ -411,3 +411,18 @@ nav button.active svg { background: var(--accent); }
 .panel::before { content: ""; display: block; width: 38px; height: 4px; margin: 8px auto 0; border-radius: 4px; background: #DAD4C8; }
 .confirm-box { background-color: var(--paper); }
 #toast { border-radius: 12px; }
+
+/* v1.3.2 待辦池：右滑刪除（底下是刪除提示，列本身滑開；超過門檻提示變深） */
+.swipe { position: relative; overflow: hidden; overflow: clip; border-bottom: 1px solid var(--line); }
+.swipe:last-child { border-bottom: 0; }
+.swipe > .task { position: relative; z-index: 1; background: var(--paper); border-bottom: 0; touch-action: pan-y; }
+.swipe-bg { position: absolute; inset: 0; display: flex; align-items: center; gap: 6px; padding-left: 18px; background: #F1D9D1; color: var(--warn); font-size: 14px; font-weight: 650; opacity: 0; transition: background .15s; }
+.swipe.swiping .swipe-bg { opacity: 1; }
+.swipe.armed .swipe-bg { background: var(--warn); color: #fff; }
+.swipe-bg svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* v1.3.2 待辦池：拖曳排序（按住右側 ≡） */
+.drag-handle { flex: none; width: 36px; min-height: 44px; margin-right: -4px; display: grid; place-items: center; background: none; border: 0; color: #A39D92; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.drag-handle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.swipe.dragging { z-index: 5; overflow: visible; }
+.swipe.dragging > .task { box-shadow: 0 6px 18px rgba(47, 44, 40, .14); border-radius: 12px; background: var(--surface); }
+.swipe.dragging .drag-handle { color: var(--ink); cursor: grabbing; }
