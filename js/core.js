@@ -1,5 +1,5 @@
 // App 狀態容器與資料操作（所有寫入都經過 commit → 儲存 → 重繪）。
-import { todayKey, monthOf, addDays, isWeekend } from './date.js';
+import { lifeDayKey, monthOf, addDays, isWeekend } from './date.js';
 import { saveState, nowISO, uid } from './store.js';
 import { toast } from './ui.js';
 import { habitEntry, indexLogs, logKey, availableFor, capacityOf, weekExecCount, poolOrder } from './logic.js';
@@ -17,7 +17,7 @@ export const app = {
   renderSheet: () => {},
 };
 
-export function refreshToday() { app.today = todayKey(app.S.settings.timezone); return app.today; }
+export function refreshToday() { app.today = lifeDayKey(app.S.settings.timezone, app.S.settings.dayStartHour); return app.today; }
 export const touch = (o) => { o.updatedAt = nowISO(); if (!o.createdAt) o.createdAt = o.updatedAt; return o; };
 
 /** 修改狀態 → 儲存 → 重繪 */
@@ -55,7 +55,7 @@ export function habitItemsFor(date) {
   for (const h of app.S.habits) {
     const e = habitEntry(h, date);
     if (!e) continue;
-    const chosen = (plan && plan.chosenHabitVersions && plan.chosenHabitVersions[h.id]) || (energy === 'tired' ? 'minimum' : 'normal');
+    const chosen = (plan && plan.chosenHabitVersions && plan.chosenHabitVersions[h.id]) || 'normal'; // 不再依電量自動改成最低版本
     const log = idx.get(logKey(h.id, date)) || null;
     const logged = !!(log && log.state !== 'unrecorded');
     let weekly = null; let counts = true;
@@ -81,7 +81,8 @@ export function setHabitLog(habitId, date, state, restType = null) {
     const e = h ? habitEntry(h, date) : null;
     const versionId = e ? (e.version.versionId || h.versionId) : (h && h.versionId) || null;
     const rec = i >= 0 ? S.habitLogs[i] : { habitId, date, actualValue: null, note: null };
-    Object.assign(rec, { habitVersionId: versionId, state, restType: state === 'rest' ? (restType || 'unplanned') : null });
+    // date＝所屬生活日；doneAt＝實際按下的時間（凌晨補記也看得出來）
+    Object.assign(rec, { habitVersionId: versionId, state, restType: state === 'rest' ? (restType || 'unplanned') : null, doneAt: nowISO() });
     touch(rec);
     if (i < 0) S.habitLogs.push(rec);
   });

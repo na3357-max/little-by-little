@@ -3,7 +3,7 @@ import { DEFAULT_TZ, addDays, todayKey, monthOf, weekdayISO } from './date.js';
 import { BACKUP_APP, COLLECTIONS } from './importer.js';
 import { APP_VERSION } from './version.js';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 const DB_NAME = 'little-by-little';
 const STORE = 'kv';
 const KEY = 'state';
@@ -19,7 +19,7 @@ export function defaultSettings() {
   return {
     timezone: DEFAULT_TZ, nickname: '',
     weekdayMinutes: 60, weekendMinutes: 120, bufferRatio: 0.2,
-    reduceMotion: false, catEnabled: true,
+    reduceMotion: false, catEnabled: true, dayStartHour: 4,
     categories: ['未分類', '正職', '商案', '拍攝', '社群', '生活'],
   };
 }
@@ -38,7 +38,10 @@ export function emptyState() {
  * 之後改資料結構時：SCHEMA_VERSION +1，並在這裡加一個步驟（只新增、轉換欄位，不刪使用者資料）。
  * 例：MIGRATIONS[1] = (s) => { for (const t of s.tasks) t.tags = t.tags || []; return s; };
  */
-export const MIGRATIONS = {};
+export const MIGRATIONS = {
+  // v1 → v2：加入生活日換日時間（預設 04:00）。升級時會先在這台裝置另存一份 v1 原始資料。
+  1: (s) => { s.settings = s.settings || {}; if (!Number.isFinite(s.settings.dayStartHour)) s.settings.dayStartHour = 4; return s; },
+};
 
 /** 讀到的資料版本（沒有標記的視為 1） */
 export function schemaOf(s) { return Number.isInteger(s && s.schemaVersion) && s.schemaVersion > 0 ? s.schemaVersion : 1; }

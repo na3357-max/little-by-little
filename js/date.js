@@ -19,6 +19,12 @@ export function todayKey(tz = DEFAULT_TZ, now = new Date()) {
   return `${g('year')}-${g('month')}-${g('day')}`;
 }
 
+/** 生活日：換日時間（預設凌晨 4 點）之前，仍算前一天。例：12/18 01:30 → 12/17 */
+export function lifeDayKey(tz = DEFAULT_TZ, startHour = 4, now = new Date()) {
+  const h = Number.isFinite(startHour) ? Math.min(Math.max(startHour, 0), 12) : 4;
+  return todayKey(tz, new Date(now.getTime() - h * 3600000));
+}
+
 export function parseKey(k) {
   const [y, m, d] = k.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d));

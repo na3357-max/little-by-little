@@ -1,7 +1,7 @@
 // 入口：載入資料、繪製畫面、事件委派、跨日更新、Service Worker。
 import { app, refreshToday, openSheet, closeSheet } from './core.js';
 import { loadState, requestPersist, flushSaves, loadInfo } from './store.js';
-import { todayKey } from './date.js';
+import { lifeDayKey } from './date.js';
 import { esc, ICON, NAV_ICONS, NAV_LABELS, ROUTES, toast, setPath } from './ui.js';
 import * as today from './views/today.js';
 import * as pool from './views/pool.js';
@@ -19,6 +19,7 @@ const globalActions = {
   goto(el) { setTab(el.dataset.tab); },
   'open-settings'() { openSheet('settings'); },
   'sheet-close'() { closeSheet(); },
+  'help-toggle'(el) { const h = (globalThis.__lblHelp = globalThis.__lblHelp || {}); h[el.dataset.k] = !h[el.dataset.k]; render(); },
 };
 
 function setTab(tab) {
@@ -147,7 +148,7 @@ document.addEventListener('keydown', (e) => {
 /* 跨日：每次回到前景、取得焦點、或每 30 秒檢查日期鍵 */
 app.onDayCheck = (force = false) => {
   if (!app.S) return;
-  const k = todayKey(app.S.settings.timezone);
+  const k = lifeDayKey(app.S.settings.timezone, app.S.settings.dayStartHour);
   if (k !== app.today || force) {
     const changed = k !== app.today;
     refreshToday();

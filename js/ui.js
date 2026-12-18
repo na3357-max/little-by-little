@@ -50,6 +50,12 @@ export const LEGEND = [['full', '完整'], ['minimum', '最低版本'], ['rest',
 
 let toastTimer = null;
 /** 短暫提示，可帶一個動作按鈕 */
+/** 小說明圖示：點了才展開說明（app.UI.help 記住哪些打開） */
+export function helpTip(key, text) {
+  const open = !!(globalThis.__lblHelp && globalThis.__lblHelp[key]);
+  return `<button class="help-i" data-act="help-toggle" data-k="${key}" aria-expanded="${open}" aria-label="說明">?</button>${open ? `<span class="help-pop" role="note">${esc(text)}</span>` : ''}`;
+}
+
 export function toast(msg, action) {
   const el = document.getElementById('toast');
   el.innerHTML = `<span>${esc(msg)}</span>` + (action ? `<button type="button" data-toast-act="1">${esc(action.label)}</button>` : '');

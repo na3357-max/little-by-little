@@ -1,9 +1,10 @@
 // 底部面板（編輯、匯入、審核、設定）。表單值以 data-bind 綁在 sheet.args.form，重繪不會遺失輸入。
 import {
   app, commit, openSheet, closeSheet, touch, dayPlanOf, availableOf, capOf, defaultMinutes, habitItemsFor, setHabitLog,
-  saveHabit, setHabitStatus, archiveEnd, cleanSchedule as cleanSched, updateTask, scheduleTasks, toggleTaskDone, archiveTasks, addTask, activeGoals, habitsOfGoal,
+  saveHabit, setHabitStatus, archiveEnd, deleteTasks, cleanSchedule as cleanSched, updateTask, scheduleTasks, toggleTaskDone, archiveTasks, addTask, activeGoals, habitsOfGoal,
   newHabitCount, acceptDraft, monthNow, getLog,
 } from './core.js';
+import { hasMinimum, stampMark } from './views/today.js';
 import { esc, toast, askConfirm, downloadFile, copyText, sticker, ARROW } from './ui.js';
 import { addDays, labelLong, labelMD, relLabel, addMonths, labelMonth, labelMonthShort, weekdayISO, isKey, WD, monthOf } from './date.js';
 import { taskFlags, todayLoad, scheduleText, habitEntry, habitVersionAt, ENERGY } from './logic.js';
@@ -79,18 +80,17 @@ export const SHEETS = {
       const cur = log ? (log.state === 'rest' ? 'rest-' + (log.restType || 'unplanned') : log.state) : null;
       const plan = dayPlanOf(date);
       const chosen = (plan && plan.chosenHabitVersions && plan.chosenHabitVersions[habitId]) || ((plan && plan.energy) === 'tired' ? 'minimum' : 'normal');
-      const opt = (k, st, label, sub) => `<button class="state-opt ${cur === k ? 'active' : ''}" data-act="state-set" data-st="${st}" data-k="${k}" aria-pressed="${cur === k}"><span class="stk-wrap">${sticker(st === 'rest' ? 'rest' : st, 22)}</span><span><strong>${label}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+      const opt = (k, st, label, sub) => `<button class="state-opt ${cur === k ? 'active' : ''}" data-act="state-set" data-st="${st}" data-k="${k}" aria-pressed="${cur === k}"><span class="stk-wrap">${st === 'missed' ? '<i class="stk-none"></i>' : stampMark(st, 28)}</span><span><strong>${label}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
       const notSched = !habitEntry(h, date);
       return `<p class="muted">${esc(v.title)} · ${labelLong(date)}${notSched ? ' · 非排定日' : ''}</p>
       <div class="state-list">
         ${opt('full', 'full', '完整完成', v.normal.description)}
-        ${opt('minimum', 'minimum', '最低版本', v.minimum.description)}
+        ${hasMinimum(v) || cur === 'minimum' ? opt('minimum', 'minimum', '最低版本', v.minimum.description) : ''}
         ${opt('rest-planned', 'rest', '計畫休息', '事前決定休息，不算進分母')}
         ${opt('rest-unplanned', 'rest', '臨時休息', '原本有排，臨時休息；仍留在分母')}
         ${opt('missed', 'missed', '未完成', '沒做也沒關係，誠實記下來就好')}
       </div>
       ${log ? '<button class="subbtn" data-act="state-clear">清除紀錄（改回未記錄）</button>' : ''}
-      ${date === app.today ? `<div class="field" style="margin-top:12px"><span>今天顯示的版本</span><div class="seg wide"><button class="${chosen === 'normal' ? 'active' : ''}" data-act="state-version" data-v="normal">正常</button><button class="${chosen === 'minimum' ? 'active' : ''}" data-act="state-version" data-v="minimum">低門檻</button></div><small>只影響今天，不改原本的計畫。</small></div>` : ''}
       <button class="subbtn" data-act="habit-edit-from-state" data-id="${h.id}">編輯這個習慣</button>`;
     },
     actions: {
@@ -124,15 +124,15 @@ export const SHEETS = {
       return `${fl.overdue ? `<div class="notice overflow">已經過了截止日（${labelMD(f.dueDate)}）。可以拆小一點、和相關的人協商，或調整安排；App 不會自動幫你改期限。</div>` : ''}
       ${field('事情', input('title', f.title, 'required'))}
       ${field('分類', `<select data-bind="category">${cats.map((c) => `<option ${c === f.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}${cats.includes(f.category) ? '' : `<option selected>${esc(f.category)}</option>`}</select>`)}
-      <div class="field"><span>估時（選填）</span><div class="chips tight">${ESTIMATES.map((m) => `<button type="button" class="chip ${est === m && !A().custom ? 'active' : ''}" data-act="est" data-v="${m}">${m} 分</button>`).join('')}<button type="button" class="chip ${A().custom ? 'active' : ''}" data-act="est" data-v="custom">自訂</button><button type="button" class="chip ${est == null ? 'active' : ''}" data-act="est" data-v="">待估</button></div>
+      <div class="field"><span>估時（選填）</span><div class="chips tight">${ESTIMATES.map((m) => `<button type="button" class="chip ${est === m && !A().custom ? 'active' : ''}" data-act="est" data-v="${m}">${m} 分</button>`).join('')}<button type="button" class="chip ${A().custom ? 'active' : ''}" data-act="est" data-v="custom">自訂</button><button type="button" class="chip ${est == null ? 'active' : ''}" data-act="est" data-v="">不填</button></div>
         ${A().custom ? `<div class="inline"><input class="w6" data-bind="estimateMinutes" data-type="num" type="number" min="1" inputmode="numeric" value="${est ?? ''}"> 分</div>` : ''}</div>
       <div class="field"><span>重要程度</span><div class="seg wide"><button type="button" class="${f.importance !== 'high' ? 'active' : ''}" data-act="imp" data-v="normal">一般</button><button type="button" class="${f.importance === 'high' ? 'active' : ''}" data-act="imp" data-v="high">★ 重要</button></div></div>
       <div class="grid2">${field('截止日', `<input type="date" data-bind="dueDate" value="${f.dueDate || ''}">`)}${field('預定處理日', `<input type="date" data-bind="scheduledDate" value="${f.scheduledDate || ''}">`)}</div>
       <div class="chips tight"><button type="button" class="chip" data-act="sched-quick" data-v="0">排今天</button><button type="button" class="chip" data-act="sched-quick" data-v="1">排明天</button><button type="button" class="chip" data-act="sched-quick" data-v="">不排（留在池裡）</button></div>
-      <p class="tiny">截止日是最後期限，預定處理日是打算哪天做，兩者分開。</p>
       <button class="btn" data-act="task-save" style="margin-top:14px">儲存</button>
       <div class="row-btns two" style="margin-top:8px"><button class="btn secondary" data-act="task-toggle-done">${f.status === 'done' ? '改回未完成' : '完成'}</button><button class="btn secondary" data-act="task-archive">${f.status === 'archived' ? '還原' : '封存'}</button></div>
-      <div class="split"><span class="small-title">拆解成小步驟</span><form class="form" data-form="task-split"><input name="t" placeholder="先做的一小步，例如：列出要確認的三件事" aria-label="拆出小步驟" autocomplete="off"><button type="submit" aria-label="加入小步驟">＋</button></form><p class="tiny">小步驟會放進待辦池，原本的事情保留。</p></div>`;
+      <button class="btn danger-outline" style="margin-top:8px" data-act="task-delete">刪除這件事</button>
+      <div class="split"><span class="small-title">拆解成小步驟</span><form class="form" data-form="task-split"><input name="t" placeholder="先做的一小步，例如：列出要確認的三件事" aria-label="拆出小步驟" autocomplete="off"><button type="submit" aria-label="加入小步驟">＋</button></form></div>`;
     },
     actions: {
       est(el) { const v = el.dataset.v; A().custom = v === 'custom'; F().estimateMinutes = v === '' ? null : v === 'custom' ? F().estimateMinutes : Number(v); rerender(); },
@@ -151,6 +151,11 @@ export const SHEETS = {
         closeSheet(); toast('已儲存');
       },
       'task-toggle-done'() { toggleTaskDone(F().id); closeSheet(); },
+      async 'task-delete'() {
+        const f = F();
+        if (!(await askConfirm(`確定刪除「${f.title}」？`, { ok: '確認刪除', danger: true }))) return;
+        deleteTasks([f.id]); closeSheet(); toast('已刪除');
+      },
       'task-archive'() {
         const id = F().id;
         if (F().status === 'archived') { updateTask(id, { status: 'inbox' }); closeSheet(); return; }
@@ -462,19 +467,20 @@ export const SHEETS = {
       const est = f.normal.minutes;
       const more = `
         ${scheduleEditor('schedule', f.schedule || { type: 'daily' })}
-        <div class="field"><span>預估時間</span><div class="chips tight">${[2, 5, 10, 15, 30].map((m) => `<button type="button" class="chip ${est === m ? 'active' : ''}" data-act="he-min" data-v="${m}">${m} 分</button>`).join('')}<button type="button" class="chip ${est == null ? 'active' : ''}" data-act="he-min" data-v="">待估</button></div>
+        <div class="field"><span>預估時間（選填）</span><div class="chips tight">${[2, 5, 10, 15, 30].map((m) => `<button type="button" class="chip ${est === m ? 'active' : ''}" data-act="he-min" data-v="${m}">${m} 分</button>`).join('')}<button type="button" class="chip ${est == null ? 'active' : ''}" data-act="he-min" data-v="">不填</button></div>
           <div class="inline">或 <input class="w6" data-bind="normal.minutes" data-type="num" type="number" min="1" inputmode="numeric" value="${est ?? ''}" aria-label="自訂分鐘"> 分</div></div>
         ${field('習慣堆疊：接在什麼之後（選填）', input('cue', f.cue, 'placeholder="例如：擦完乳液後"'), anchorsList(a.id).length ? `<span class="chips tight">${anchorsList(a.id).map((x) => `<button type="button" class="chip" data-act="cue-pick" data-path="cue" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</span>` : '')}
         ${f.cue ? `<p class="ifthen preview"><span>${esc(f.cue)}</span><span class="arrow" aria-hidden="true">${ARROW}</span><span>${esc(f.normal.description || f.title || '做這件事')}</span></p>` : ''}
         ${field('具體做法（選填）', input('normal.description', f.normal.description, `placeholder="${esc(f.title || '例如：閱讀 10 分鐘')}"`))}
         <div class="grid2">${field('最低執行版本（累的時候）', input('minimum.description', f.minimum.description, 'placeholder="例如：只讀 2 頁"'))}${field('分鐘', numInput('minimum.minutes', f.minimum.minutes))}</div>
-        <small class="tiny">沒填最低版本時，累的時候也顯示原本的做法。</small>
+        <small class="tiny">沒填最低版本的話，蓋章選單不會出現「最低版本」。</small>
         ${h ? `<div class="field"><span>從哪天開始套用</span><div class="seg wide"><button class="${a.eff === 'today' ? 'active' : ''}" data-act="he-eff" data-v="today">今天</button><button class="${a.eff === 'tomorrow' ? 'active' : ''}" data-act="he-eff" data-v="tomorrow">明天</button><button class="${a.eff === 'custom' ? 'active' : ''}" data-act="he-eff" data-v="custom">自訂</button></div>
           ${a.eff === 'custom' ? `<input type="date" data-bind-args="effDate" min="${h.startDate}" value="${a.effDate}">` : ''}<small>之前的紀錄維持原本的版本，不會被改寫。</small></div>`
           : field('開始日期', `<input type="date" data-bind-args="effDate" value="${a.effDate}">`)}`;
-      return `${h ? '' : '<p class="muted">只要寫名稱就好，之後會照頻率自動出現在「今天」，不用每天重新輸入。</p>'}
+      const trial = h && h.trialDays && h.startDate && h.startDate <= app.today ? Math.floor((Date.parse(app.today) - Date.parse(h.startDate)) / 86400000) : null;
+      return `${h && trial != null && trial < h.trialDays ? `<p class="muted">試行第 ${trial + 1}／${h.trialDays} 天 · ${h.startDate.slice(5).replace('-', '/')} 開始</p>` : h && h.startDate ? `<p class="muted">${h.startDate.slice(5).replace('-', '/')} 開始</p>` : ''}
       ${field('習慣名稱', input('title', f.title, 'placeholder="例如：睡前閱讀" autocomplete="off" enterkeyhint="done"'))}
-      ${h ? more : `<button type="button" class="disclosure" data-act="he-more" aria-expanded="${a.more}">${a.more ? '收起設定' : '更多設定：頻率、時間、習慣堆疊、最低版本'}</button>${a.more ? more : `<p class="tiny">預設：每天、從今天開始、時間待估。</p>`}`}
+      ${h ? more : `<button type="button" class="disclosure" data-act="he-more" aria-expanded="${a.more}">${a.more ? '收起設定' : '更多設定：頻率、時間、習慣堆疊、最低版本'}</button>${a.more ? more : `<p class="tiny">預設：每天、從今天開始。</p>`}`}
       <button class="btn" data-act="he-save">${h ? '儲存' : '新增習慣'}</button>
       ${h && h.status === 'archived' ? `<div class="row-btns" style="margin-top:8px"><button class="btn secondary" data-act="he-status" data-v="active">重新開始（從今天起出現）</button></div>` : ''}
       ${h && h.status !== 'archived' ? `<div class="row-btns two" style="margin-top:8px">${h.status === 'paused' ? '<button class="btn secondary" data-act="he-status" data-v="active">恢復，回到今天</button>' : '<button class="btn secondary" data-act="he-status" data-v="paused">先暫停</button>'}${h.status === 'maintenance' ? '<button class="btn secondary" data-act="he-status" data-v="active">改回培養中</button>' : '<button class="btn secondary" data-act="he-status" data-v="maintenance">已經自然了，畢業</button>'}</div>
@@ -508,7 +514,7 @@ export const SHEETS = {
     body() {
       const f = F();
       return `${field('目標', input('title', f.title))}${field('可衡量的小成果', input('outcome', f.outcome))}${field('動機', input('why', f.why))}
-      <p class="tiny">長期目標的調整建議在週回顧時做；修改會記錄生效日，過去紀錄不變。</p>
+      <p class="tiny">修改從今天生效，過去紀錄不變。</p>
       <button class="btn" data-act="ge-save">儲存</button>`;
     },
     actions: {
@@ -575,22 +581,17 @@ export const SHEETS = {
     },
   },
 
-  /* 首次使用 */
+  /* 首次使用：只問稱呼（選填），接著是可以跳過的短教學 */
   onboarding: {
     title: () => '歡迎來到慢慢來',
     dismissable: false,
-    init(args) { const s = app.S.settings; args.form = { nickname: s.nickname, weekdayMinutes: s.weekdayMinutes, weekendMinutes: s.weekendMinutes }; },
+    init(args) { args.form = { nickname: app.S.settings.nickname }; },
     body() {
       const f = F();
-      return `<p>每天早晚各花 1–3 分鐘：看看今天的安排、勾掉完成的事，就可以安心離開。</p>
-      ${field('怎麼稱呼你？（選填）', input('nickname', f.nickname, 'maxlength="20" autocomplete="nickname"'))}
-      <p class="small-title">每天真正能自由分配的時間</p>
-      <div class="grid2">${field('平日（分）', numInput('weekdayMinutes', f.weekdayMinutes))}${field('假日（分）', numInput('weekendMinutes', f.weekendMinutes))}</div>
-      <p class="tiny">扣掉工作、交通、拍攝、吃飯與休息。之後可以在設定裡改，當天也能快速調整。</p>
-      <p class="tiny">所有資料只存在這台裝置，不需要登入。建議定期匯出備份。</p>
+      return `${field('怎麼稱呼你？（選填）', input('nickname', f.nickname, 'maxlength="20" autocomplete="nickname"'))}
+      <p class="tiny">資料只存在這台裝置，不用登入。</p>
       <button class="btn" data-act="ob-start">開始使用</button>
-      <button class="btn secondary" style="margin-top:8px" data-act="ob-demo">先看看示範資料</button>
-      <p class="tiny">示範資料會標記為示範，可以在設定裡一鍵清除。</p>`;
+      <button class="btn secondary" style="margin-top:8px" data-act="ob-demo">先看看示範資料</button>`;
     },
     actions: {
       'ob-start'() { finishOnboarding(false); },
@@ -598,6 +599,77 @@ export const SHEETS = {
     },
   },
 
+  /* 使用教學：4 張，可以跳過；設定裡可以再看 */
+  tour: {
+    title: () => '怎麼用',
+    init(args) { args.i = 0; },
+    body() {
+      const steps = [
+        ['今天', '打開就是今天要做的事。勾方框＝完成；做完的會收到下面。'],
+        ['蓋章', '點空白印記＝完成並蓋章。點已蓋的章可以改成最低版本、休息或復原；按住空白印記也能直接選。'],
+        ['待辦池', '新的事情都寫在待辦池。按右邊「＋今天」排進今天；往左滑可以刪除。'],
+        ['月計畫', '每月 1～2 個小目標，底下接幾個小習慣。紀錄都會留在成長手帳。'],
+      ];
+      const i = A().i; const [h, p] = steps[i];
+      return `<div class="tour"><span class="tour-n">${i + 1}／${steps.length}</span><h3 class="hand">${h}</h3><p>${p}</p></div>
+      <div class="row-btns two"><button class="btn secondary" data-act="tour-skip">${i === steps.length - 1 ? '關閉' : '跳過'}</button><button class="btn" data-act="tour-next">${i === steps.length - 1 ? '開始' : '下一張'}</button></div>`;
+    },
+    actions: {
+      'tour-next'() { const a = A(); if (a.i >= 3) { closeSheet(); return; } a.i++; rerender(); },
+      'tour-skip'() { closeSheet(); },
+    },
+  },
+
+  /* 蓋章狀態選單：完整完成／最低版本（有設定才出現）／休息／復原 */
+  stampMenu: {
+    title: () => '這個章',
+    body() {
+      const h = app.S.habits.find((x) => x.id === A().habitId);
+      if (!h) return '<p>找不到這個習慣。</p>';
+      const v = habitVersionAt(h, app.today);
+      const log = getLog(h.id, app.today);
+      const cur = log ? log.state : null;
+      const b = (st, label, sub) => `<button class="state-opt ${cur === st ? 'active' : ''}" data-act="sm-set" data-st="${st}" aria-pressed="${cur === st}"><span class="stk-wrap">${stampMark(st, 28)}</span><span><strong>${label}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+      return `<p class="muted">${esc(v.title || h.title)}</p>
+      <div class="state-list">
+        ${b('full', '完整完成', v.normal && v.normal.description !== (v.title || h.title) ? v.normal.description : '')}
+        ${hasMinimum(v) ? b('minimum', '最低版本', v.minimum.description) : ''}
+        ${b('rest', '休息', '')}
+      </div>
+      ${log ? '<button class="btn secondary" style="margin-top:10px" data-act="sm-clear">復原（改回沒蓋章）</button>' : ''}
+      <button class="subbtn" data-act="habit-state" data-id="${h.id}">其他狀態與補記</button>`;
+    },
+    actions: {
+      'sm-set'(el) {
+        const id = A().habitId; const st = el.dataset.st;
+        closeSheet();
+        if (app.stampFx) app.stampFx(id);
+        setHabitLog(id, app.today, st, st === 'rest' ? 'unplanned' : null);
+      },
+      'sm-clear'() { const id = A().habitId; closeSheet(); setHabitLog(id, app.today, null); },
+      'habit-state'() { openSheet('habitState', { habitId: A().habitId, date: app.today }); },
+    },
+  },
+
+  /* 目標的「更多」：編輯、結束／延續 */
+  goalMore: {
+    title: () => '目標',
+    body() {
+      const g = app.S.goals.find((x) => x.id === A().id);
+      if (!g) return '<p>找不到這個目標。</p>';
+      return `<p class="muted">${esc(g.title)}</p>
+      <div class="state-list">
+        <button class="state-opt" data-act="gm-edit"><span><strong>編輯目標</strong><small>名稱、小成果、動機</small></span></button>
+        <button class="state-opt" data-act="gm-habit"><span><strong>加一個小習慣</strong><small>接在這個目標底下</small></span></button>
+        <button class="state-opt" data-act="gm-close"><span><strong>結束或延續</strong><small>紀錄都會保留</small></span></button>
+      </div>`;
+    },
+    actions: {
+      'gm-edit'() { openSheet('goalEdit', { id: A().id }); },
+      'gm-habit'() { openSheet('habitEdit', { goalId: A().id, status: 'active' }); },
+      'gm-close'() { openSheet('goalClose', { id: A().id }); },
+    },
+  },
   /* 設定 */
   settings: {
     title: () => '設定',
@@ -614,16 +686,16 @@ export const SHEETS = {
       const last = S.meta.lastBackupAt ? S.meta.lastBackupAt.slice(0, 10) : '尚未備份';
       return `<section><h3>基本</h3>
         ${field('稱呼', input('nickname', f.nickname, 'maxlength="20"'))}
-        <div class="grid2">${field('平日自由時間（分）', numInput('weekdayMinutes', f.weekdayMinutes))}${field('假日自由時間（分）', numInput('weekendMinutes', f.weekendMinutes))}</div>
-        ${field('容量緩衝（%）', `<input data-bind="bufferPct" data-type="num" type="number" min="0" max="60" inputmode="numeric" value="${f.bufferPct}">`, `建議容量＝可用時間 ×（1 − ${f.bufferPct || 0}%）。20% 是初始設計，可依感覺調整。`)}
-        ${field('時區', `<select data-bind="timezone">${TZS.map((z) => `<option ${z === f.timezone ? 'selected' : ''}>${z}</option>`).join('')}</select>`, '日期以這個時區的午夜換日。')}
+        ${field('一天從幾點開始', `<select data-bind="dayStartHour" data-type="num">${[0, 1, 2, 3, 4, 5, 6].map((h) => `<option value="${h}" ${Number(f.dayStartHour ?? 4) === h ? 'selected' : ''}>凌晨 ${String(h).padStart(2, '0')}:00${h === 0 ? '（午夜）' : ''}</option>`).join('')}</select>`, '這個時間之前做的事，算前一天。例如 04:00 時，凌晨 1:30 讀完書仍算昨天。改了只影響之後，不會重新分配過去的紀錄。')}
+        ${field('時區', `<select data-bind="timezone">${TZS.map((z) => `<option ${z === f.timezone ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
         <button class="btn" data-act="set-save">儲存設定</button></section>
       <section><h3>分類</h3><div class="chips tight">${f.categories.map((c, i) => `<span class="chip static">${esc(c)}${c === '未分類' ? '' : ` <button class="x" data-act="cat-del" data-i="${i}" aria-label="刪除分類 ${esc(c)}">×</button>`}</span>`).join('')}</div>
         <form class="form" data-form="cat-add"><input name="c" placeholder="新增分類" aria-label="新增分類" maxlength="12" autocomplete="off"><button type="submit" aria-label="新增">＋</button></form><p class="tiny">刪除分類不會影響已有的待辦。</p></section>
       <section><h3>黑貓與動畫</h3>
         <label class="toggle"><input type="checkbox" data-bind="catEnabled" ${f.catEnabled ? 'checked' : ''}><span>顯示黑貓</span></label>
         <label class="toggle"><input type="checkbox" data-bind="reduceMotion" ${f.reduceMotion ? 'checked' : ''}><span>減少動態（關閉點擊動畫）</span></label>
-        <p class="tiny">系統設定「減少動態」時也會自動關閉動畫。改完按上方「儲存設定」。</p></section>
+        <p class="tiny">改完按上方「儲存設定」。</p></section>
+      <section><h3>使用說明</h3><button class="btn secondary" data-act="open-tour">再看一次使用教學</button></section>
       <section><h3>備份與資料</h3>
         <p class="muted">資料只存在這台裝置的瀏覽器裡。換手機、刪除 App 或清除網站資料前，請先匯出備份。上次備份：${last}</p>
         <div class="row-btns two"><button class="btn secondary" data-act="backup-now">匯出備份</button><label class="btn secondary filebtn">匯入備份<input type="file" accept=".json,application/json" data-file="backup-file" hidden></label></div>
@@ -637,11 +709,12 @@ export const SHEETS = {
         <div class="pd-row"><span>目前版本</span><b>v${APP_VERSION}</b></div>
         <div class="pd-row"><span>資料格式</span><span>v${S.schemaVersion}</span></div>
         <button class="btn secondary" style="margin-top:12px" data-act="check-update">${A().upd === 'checking' ? '檢查中…' : A().upd === 'ready' ? '有新版本，點這裡更新' : A().upd === 'latest' ? '已經是最新版本' : '檢查更新'}</button>
-        <p class="tiny" style="margin-top:8px">更新只會替換程式檔，習慣、待辦、目標與打卡紀錄都留在這台裝置，不會被清除。更新前會先存好所有變更。</p></section>
+</section>
       <section><h3>關於</h3>
         <p class="tiny">慢慢來<br>AI：未串接。只支援手動複製指令與匯入 JSON。<br>沒有帳號、廣告、追蹤或外部分析；不會傳送任何資料。<br>通知與背景提醒：未提供（iOS 網頁 App 無法保證定時通知）。</p></section>`;
     },
     actions: {
+      'open-tour'() { openSheet('tour'); },
       async 'check-update'() {
         const a = A();
         if (a.upd === 'ready') { app.applyUpdate(); return; }
@@ -652,10 +725,8 @@ export const SHEETS = {
       },
       'set-save'() {
         const f = F();
-        const wd = Number(f.weekdayMinutes); const we = Number(f.weekendMinutes); const bp = Number(f.bufferPct);
-        if (!(wd >= 0 && wd <= 960 && we >= 0 && we <= 960)) { toast('自由時間請填 0–960 分'); return; }
-        if (!(bp >= 0 && bp <= 60)) { toast('緩衝請填 0–60%'); return; }
-        commit((S) => { Object.assign(S.settings, { nickname: (f.nickname || '').trim(), weekdayMinutes: wd, weekendMinutes: we, bufferRatio: bp / 100, timezone: f.timezone, catEnabled: !!f.catEnabled, reduceMotion: !!f.reduceMotion, categories: f.categories }); });
+        const dh = Number(f.dayStartHour); const dayStartHour = dh >= 0 && dh <= 6 ? dh : 4;
+        commit((S) => { Object.assign(S.settings, { nickname: (f.nickname || '').trim(), dayStartHour, timezone: f.timezone, catEnabled: !!f.catEnabled, reduceMotion: !!f.reduceMotion, categories: f.categories }); });
         app.applyPrefs(); app.onDayCheck(true);
         toast('設定已儲存');
       },
@@ -782,12 +853,10 @@ function finishOnboarding(demo) {
   const f = F();
   commit((S) => {
     S.settings.nickname = (f.nickname || '').trim();
-    if (Number(f.weekdayMinutes) >= 0) S.settings.weekdayMinutes = Number(f.weekdayMinutes) || 0;
-    if (Number(f.weekendMinutes) >= 0) S.settings.weekendMinutes = Number(f.weekendMinutes) || 0;
     S.meta.firstRunDone = true;
     if (demo) buildDemo(S);
   });
-  closeSheet();
+  openSheet('tour');
   if (demo) toast('已載入示範資料，可在設定裡清除');
 }
 
