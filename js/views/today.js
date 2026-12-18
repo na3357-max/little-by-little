@@ -88,9 +88,9 @@ export function render() {
     ${cat ? `<button class="cat mini ${pose} ${app.UI.catPose === 'poke' ? 'poking' : ''} ${app.UI.catPose === 'happy' ? 'hop' : ''}" data-act="cat" aria-label="戳戳黑貓"><span class="cat-img" aria-hidden="true"></span></button>` : ''}
   </section>
 
-  <div class="section-head"><h2>今日待辦</h2><span class="pad-n">${openTasks.length ? openTasks.length + ' 件' : ''}</span></div>
+  <div class="section-head"><h2>今日待辦${openTasks.length ? `<span class="pad-n">${openTasks.length}</span>` : ''}</h2><button class="pick-pool" data-act="goto" data-tab="pool">＋ 從待辦池挑</button></div>
   <div class="rows today-tasks">${openTasks.length ? openTasks.map((t) => taskRow(t)).join('')
-    : `<p class="empty">${doneTasks.length ? '今天的待辦都做完了。' : '今天還沒有待辦。'}<button class="linkbtn" data-act="goto" data-tab="pool">去待辦池挑</button></p>`}</div>
+    : `<p class="empty">${doneTasks.length ? '今天的待辦都做完了。' : '今天還沒有待辦。'}</p>`}</div>
   ${doneTasks.length ? `<button class="disclosure small-dis" data-act="done-toggle" aria-expanded="${!!app.UI.doneOpen}">已完成 ${doneTasks.length} 件</button>
     ${app.UI.doneOpen ? `<div class="rows done-rows">${doneTasks.map((t) => taskRow(t)).join('')}</div>` : ''}` : ''}
   ${stale.length ? `<p class="oneline">之前排了沒做完的有 ${stale.length} 件 <button class="linkbtn" data-act="stale-review">看看</button></p>` : ''}

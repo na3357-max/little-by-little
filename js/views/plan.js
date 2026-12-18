@@ -1,6 +1,5 @@
 import { app, commit, openSheet, activeGoals, habitsOfGoal, monthNow, touch } from '../core.js';
 import { esc, toast, ICON, helpTip } from '../ui.js';
-import { frame } from './today.js';
 import { labelMonth, addMonths } from '../date.js';
 import { scheduleText } from '../logic.js';
 import { uid } from '../store.js';
@@ -66,12 +65,13 @@ export function render() {
   const goalCard = (g, i) => {
     const hs = habitsOfGoal(g.id).filter((h) => h.status !== 'archived');
     const n = monthDone(habitsOfGoal(g.id), ym);
+    const total = new Date(Number(yy), Number(mm), 0).getDate();
     return `<article class="goalcard">
-      ${frame(340, 150)}
-      <div class="gc-top"><span class="gc-no hand">${i + 1}</span><strong class="gc-title">${esc(g.title)}</strong><button class="iconbtn gc-more" data-act="goal-more" data-id="${g.id}" aria-label="更多：${esc(g.title)}">${ICON.more}</button></div>
+      <div class="gc-top"><span class="gc-no">${i + 1}</span><strong class="gc-title">${esc(g.title)}</strong><button class="iconbtn gc-more" data-act="goal-more" data-id="${g.id}" aria-label="更多：${esc(g.title)}">${ICON.more}</button></div>
       ${g.outcome ? `<p class="gc-line"><span class="gc-k">本月目標</span><span>${esc(g.outcome)}</span></p>` : ''}
       <div class="gc-line"><span class="gc-k">執行方式</span>${hs.length ? `<span class="gc-how">${hs.map((h) => `<button class="linkbtn" data-act="habit-edit" data-id="${h.id}">${esc(howText(h))}</button>`).join('')}</span>` : `<button class="linkbtn strong" data-act="goal-habit" data-id="${g.id}">＋ 加一個小習慣</button>`}</div>
-      <p class="gc-line gc-prog"><span class="gc-k">本月累積</span><span><b class="hand gc-n">${n}</b> 天</span></p>
+      <div class="gc-progress"><p class="gc-prog"><span class="gc-k">本月累積</span><span class="gc-num"><b class="gc-n">${n}</b> 天<span class="gc-of">／${total} 天</span></span></p>
+        <span class="gc-bar" role="img" aria-label="本月累積 ${n} 天，共 ${total} 天"><i style="width:${Math.min(100, Math.round(n / total * 100))}%"></i></span></div>
     </article>`;
   };
 

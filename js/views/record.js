@@ -49,16 +49,16 @@ export function render() {
       const st = habitDayState(single, d, idx.get(logKey(single.id, d)), today);
       const sched = !!habitEntry(single, d) && habitEntry(single, d).kind === 'fixed';
       cls = st + (sched ? ' sched' : '');
-      mark = ['full', 'minimum', 'rest'].includes(st) ? stampMark(st, 26) : '';
+      mark = ['full', 'minimum', 'rest'].includes(st) ? stampMark(st, 30) : '';
       label = DETAIL[st] || (st === 'rest' ? '休息' : '');
     } else if (!future) {
       const a = aggregateDay(shown, d, idx, today);
       if (a.any) {
         cls = 'sched';
         // 貓臉＝排定的都做了；貓掌＝做了一部分；睡貓＝只有休息
-        if (a.due && a.exec === a.due) mark = stampMark('full', 26);
-        else if (a.exec) mark = stampMark('minimum', 26);
-        else if (!a.due && a.rest) mark = stampMark('rest', 26);
+        if (a.due && a.exec === a.due) mark = stampMark('full', 30);
+        else if (a.exec) mark = stampMark('minimum', 30);
+        else if (!a.due && a.rest) mark = stampMark('rest', 30);
         label = a.due ? `完成 ${a.exec} / ${a.due}` : '休息';
       }
     }
