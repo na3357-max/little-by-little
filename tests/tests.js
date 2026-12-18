@@ -17,6 +17,17 @@ test('台北時區跨日：UTC 15:59 仍是當天，16:00 是隔天', () => {
   eq(D.todayKey('Asia/Taipei', new Date('2026-12-17T15:59:00Z')), '2026-12-17');
   eq(D.todayKey('Asia/Taipei', new Date('2026-12-17T16:00:00Z')), '2026-12-18');
 });
+test('生活日：預設 04:00 換日，12/18 01:30 算 12/17；04:00 起算 12/18', () => {
+  eq(D.lifeDayKey('Asia/Taipei', 4, new Date('2026-12-17T17:30:00Z')), '2026-12-17'); // 台北 12/18 01:30
+  eq(D.lifeDayKey('Asia/Taipei', 4, new Date('2026-12-17T19:59:00Z')), '2026-12-17'); // 03:59
+  eq(D.lifeDayKey('Asia/Taipei', 4, new Date('2026-12-17T20:00:00Z')), '2026-12-18'); // 04:00
+  eq(D.lifeDayKey('Asia/Taipei', 0, new Date('2026-12-17T17:30:00Z')), '2026-12-18'); // 設成午夜換日
+});
+test('資料升級 v1→v2：補上換日時間 4 點，其他資料不動', () => {
+  const old = { schemaVersion: 1, settings: { nickname: '烏瑪' }, habits: [{ id: 'h1' }], habitLogs: [{ habitId: 'h1', date: '2026-12-01', state: 'full' }] };
+  const m = S.migrate(old);
+  eq(m.settings.dayStartHour, 4); eq(m.settings.nickname, '烏瑪'); eq(m.habitLogs.length, 1); eq(m.schemaVersion, 2);
+});
 test('日期運算跨月跨年', () => { eq(D.addDays('2026-12-31', 1), '2027-01-01'); eq(D.addDays('2027-03-01', -1), '2027-02-28'); eq(D.diffDays('2026-12-17', '2027-01-01'), 15); });
 test('星期：2026-12-17 是週四；週日為 7', () => { eq(D.weekdayISO('2026-12-17'), 4); eq(D.weekdayISO('2026-12-20'), 7); eq(D.weekStart('2026-12-20'), '2026-12-14'); });
 test('月份天數與月份加減', () => { eq(D.daysInMonth('2028-02'), 29); eq(D.addMonths('2026-12', 1), '2027-01'); eq(D.monthDays('2027-02').length, 28); });
