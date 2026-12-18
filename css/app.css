@@ -620,3 +620,75 @@ nav button.active { font-weight: 600; }
 .hrow.pause strong, .hrow.arch strong { color: #6E6757; }
 .archbox { padding: 2px 0 6px; }
 .notice.ai .row-btns { gap: 6px; }
+/* ===== v1.5 精簡 ===== */
+/* 主畫面 App：狀態列底下蓋一條紙色，內容捲上去不會和時間、電量疊在一起 */
+body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: #FFFBEF url('../assets/paper.jpg'); background-size: 330px 227px; background-blend-mode: multiply; z-index: 40; pointer-events: none; }
+#app { padding-bottom: calc(var(--nav-h) + 56px + env(safe-area-inset-bottom)); }
+
+/* 今天：小小一行日期＋招呼＋貓 */
+.dayline { display: flex; align-items: center; gap: 8px; min-height: 58px; margin: 0 0 2px; }
+.day-md { font-size: 30px; line-height: 1; }
+.day-wd { font-size: 17px; color: var(--muted); }
+.day-hi { flex: 1; min-width: 0; font-size: 17px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cat.mini { width: 50px; height: 58px; margin: 0 -4px 0 0; }
+.cat.mini .cat-img { --k: .45; }
+.today-tasks { margin-top: 2px; }
+.oneline { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 14px; color: var(--muted); margin: 6px 0 0; }
+.oneline .linkbtn { min-height: 36px; padding: 0 4px; }
+.disclosure.small-dis { font-size: 14px; min-height: 44px; }
+.done-rows .task { opacity: .75; }
+.empty .linkbtn { min-height: 32px; }
+
+/* 集章卡：自動 3～4 欄，習慣再多也不會把待辦擠下去 */
+.stampcard { padding: 8px 6px 4px; margin-top: 6px; }
+.sc-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.slot { height: auto; padding: 4px 2px 8px; }
+.stamp-btn { width: 66px; height: 66px; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.slot-name { font-size: 14px; margin-top: 2px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; min-height: 0; }
+.slot-sub { height: 18px; line-height: 18px; }
+.slot-sub.hand { font-size: 15px; }
+.stamper { width: 58px; height: 84px; top: -18px; }
+
+/* 小說明圖示：點了才展開 */
+.help-i { display: inline-grid; place-items: center; width: 22px; height: 22px; margin: 0 0 0 6px; padding: 0; vertical-align: 3px; border: 1.2px solid #A39B88; border-radius: 50%; background: transparent; color: var(--muted); font: 600 12px/1 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; -webkit-text-stroke: 0; position: relative; }
+.help-i::after { content: ''; position: absolute; inset: -11px; }
+.help-pop { display: block; margin: 6px 0 2px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font: 400 13.5px/1.6 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; color: var(--ink); -webkit-text-stroke: 0; letter-spacing: 0; }
+.page-title .help-i { vertical-align: 6px; }
+
+/* 待辦池：往左滑露出刪除 */
+.swipe-bg { justify-content: flex-end; padding: 0; gap: 0; background: #E9C4B9; }
+.swipe.swiping .swipe-bg, .swipe.open .swipe-bg { opacity: 1; }
+.swipe-del { width: 76px; height: 100%; border: 0; background: #A4553F; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; }
+.swipe-del svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 月計畫 */
+.wish-bar { display: flex; align-items: center; }
+.wish-bar .wish-toggle { flex: 1; min-width: 0; }
+.wish-plus { width: 48px; height: 48px; flex: none; }
+.wishbox > .write-line { margin: 0 10px 8px; }
+.gc-top { align-items: center; }
+.gc-more { margin-left: auto; flex: none; }
+.gc-line { display: flex; gap: 10px; margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; }
+.gc-k { flex: none; width: 4.6em; color: var(--muted); font-size: 13px; padding-top: 2px; }
+.gc-how { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.gc-how .linkbtn, .gc-line .linkbtn { min-height: 30px; padding: 0; text-align: left; font-size: 14.5px; }
+.gc-prog { align-items: baseline; }
+.gc-n { font-size: 24px; line-height: 1; margin-right: 2px; }
+.add-goal { margin-top: 2px; }
+.goalslot { min-height: 56px; }
+
+/* 成長手帳：貓章取代數字 */
+.day.full, .day.minimum, .day.allok { background: #F2EFE8; }
+.day .mark { min-height: 30px; }
+.day .mark .ink { transform: none; }
+.legend { font-size: 12px; gap: 6px 14px; }
+.legend span { gap: 5px; }
+.legend .ink { transform: none; }
+.stk-wrap { width: 32px; }
+.stk-none { display: block; width: 20px; height: 20px; border: 1.4px dashed #B5AE9E; border-radius: 50%; }
+
+/* 使用教學 */
+.tour { text-align: center; padding: 6px 4px 18px; }
+.tour h3 { font-size: 28px; margin: 4px 0 8px; font-weight: 400; }
+.tour p { margin: 0; }
+.tour-n { font-size: 13px; color: var(--muted); }
