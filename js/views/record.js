@@ -1,7 +1,8 @@
-import { app, openSheet, logIndex, dayPlanOf } from '../core.js';
-import { esc, sticker, LEGEND, ICON } from '../ui.js';
+import { app, openSheet, logIndex } from '../core.js';
+import { esc, ICON, helpTip } from '../ui.js';
+import { stampMark } from './today.js';
 import { labelMonth, monthDays, weekdayISO, addMonths, monthOf, weekDays, labelLong, labelMD } from '../date.js';
-import { habitDayState, habitEntry, habitStats, logKey, pct, ENERGY, habitVersionAt } from '../logic.js';
+import { habitDayState, habitEntry, habitStats, logKey, pct, habitVersionAt } from '../logic.js';
 
 const DETAIL = { full: '完整完成', minimum: '最低版本', missed: '未完成', unrecorded: '未記錄', off: '非排定日', pending: '今天還沒記錄', future: '' };
 
@@ -48,14 +49,16 @@ export function render() {
       const st = habitDayState(single, d, idx.get(logKey(single.id, d)), today);
       const sched = !!habitEntry(single, d) && habitEntry(single, d).kind === 'fixed';
       cls = st + (sched ? ' sched' : '');
-      mark = ['full', 'minimum', 'rest', 'missed'].includes(st) ? sticker(st) : '';
+      mark = ['full', 'minimum', 'rest'].includes(st) ? stampMark(st, 26) : '';
       label = DETAIL[st] || (st === 'rest' ? '休息' : '');
     } else if (!future) {
       const a = aggregateDay(shown, d, idx, today);
       if (a.any) {
-        cls = 'sched' + (a.due && a.exec === a.due ? ' allok' : '');
-        if (a.due) mark = `<span class="frac">${a.exec}/${a.due}</span>`;
-        else if (a.rest) mark = sticker('rest');
+        cls = 'sched';
+        // 貓臉＝排定的都做了；貓掌＝做了一部分；睡貓＝只有休息
+        if (a.due && a.exec === a.due) mark = stampMark('full', 26);
+        else if (a.exec) mark = stampMark('minimum', 26);
+        else if (!a.due && a.rest) mark = stampMark('rest', 26);
         label = a.due ? `完成 ${a.exec} / ${a.due}` : '休息';
       }
     }
@@ -63,7 +66,6 @@ export function render() {
   }).join('');
 
   // 選中日詳情
-  const dp = dayPlanOf(sel);
   const detailRows = habits.map((h) => {
     const log = idx.get(logKey(h.id, sel));
     const st = habitDayState(h, sel, log, today);
@@ -72,7 +74,7 @@ export function render() {
     const v = log && log.habitVersionId ? (h.versions || []).find((x) => x.versionId === log.habitVersionId) || habitVersionAt(h, sel) : habitVersionAt(h, sel);
     const word = st === 'rest' ? (log.restType === 'planned' ? '計畫休息' : '臨時休息') : DETAIL[st];
     const desc = st === 'minimum' ? v.minimum.description : st === 'full' ? v.normal.description : '';
-    return `<div class="task"><span class="stk-wrap">${sticker(st, 22)}</span><div class="text"><strong>${esc(v.title || h.title)}</strong><span class="small">${word}${desc ? ' · ' + esc(desc) : ''}</span></div><button class="subbtn" data-act="rec-edit" data-id="${h.id}" data-d="${sel}">修改</button></div>`;
+    return `<div class="task"><span class="stk-wrap">${['full', 'minimum', 'rest'].includes(st) ? stampMark(st, 26) : '<i class="stk-none"></i>'}</span><div class="text"><strong>${esc(v.title || h.title)}</strong><span class="small">${word}${desc ? ' · ' + esc(desc) : ''}</span></div><button class="subbtn" data-act="rec-edit" data-id="${h.id}" data-d="${sel}">修改</button></div>`;
   }).join('');
   const doneTasks = S.tasks.filter((t) => t.completedDate === sel && t.status === 'done');
 
@@ -82,16 +84,17 @@ export function render() {
   const rangeLabel = U.reviewRange === 'week' ? '本週' : labelMonth(ym);
   const tasksDone = S.tasks.filter((t) => t.status === 'done' && t.completedDate && range.includes(t.completedDate)).length;
 
-  return `<div class="date">把小小的努力留下</div>
-  <h1>成長紀錄</h1>
+  return `<div class="pool-head"><h1 class="hand page-title">成長手帳${helpTip('rec', '點日期可以看那天的紀錄，也可以補記或修改。凌晨換日前做的事算前一天。')}</h1></div>
   <div class="chips scroll">${[['all', '全部習慣'], ...habits.map((h) => [h.id, h.title])].map(([k, v]) => `<button class="chip ${U.recordHabit === k ? 'active' : ''}" data-act="rec-habit" data-v="${k}" aria-pressed="${U.recordHabit === k}">${esc(v)}</button>`).join('')}</div>
   <div class="sheet cal-sheet">
     <div class="flex cal-head"><button class="iconbtn" data-act="rec-month" data-n="-1" aria-label="上個月">${ICON.left}</button><strong>${labelMonth(ym)}</strong><button class="iconbtn" data-act="rec-month" data-n="1" aria-label="下個月" ${ym >= monthOf(today) ? 'disabled' : ''}>${ICON.right}</button></div>
     <div class="calendar">${['一', '二', '三', '四', '五', '六', '日'].map((d) => `<span class="weekday">${d}</span>`).join('')}${'<div></div>'.repeat(lead)}${cells}</div>
-    <div class="legend">${single ? LEGEND.map(([k, v]) => `<span>${sticker(k, 14)}${v}</span>`).join('') + '<span><i class="sw sched"></i>未記錄（空白）</span>' : '<span>數字＝有做／應做</span><span>' + sticker('rest', 14) + '休息</span><span><i class="sw sched"></i>有排定</span>'}</div>
+    <div class="legend">${single
+      ? `<span>${stampMark('full', 18)}完整</span><span>${stampMark('minimum', 18)}最低版本</span><span>${stampMark('rest', 18)}休息</span>`
+      : `<span>${stampMark('full', 18)}都做了</span><span>${stampMark('minimum', 18)}做了一些</span><span>${stampMark('rest', 18)}休息</span>`}</div>
   </div>
   <div class="sheet day-detail">
-    <div class="flex"><span class="muted">${labelLong(sel)}</span>${dp && dp.energySet ? `<span class="tag">${ENERGY[dp.energy]}</span>` : ''}</div>
+    <div class="flex"><span class="muted">${labelLong(sel)}</span></div>
     ${detailRows || '<p class="empty">這天沒有排定的習慣。</p>'}
     ${doneTasks.length ? `<p class="small-title">完成的待辦</p>${doneTasks.map((t) => `<p class="lines">✓ ${esc(t.title)}</p>`).join('')}` : ''}
   </div>
@@ -108,7 +111,7 @@ export function render() {
     <p>${rangeLabel}已到期的排定次數 <b>${st.due}</b>（不含計畫休息 ${st.restPlanned} 次、今天還沒記錄的不算）</p>
     <ul><li>完整 ${st.full}</li><li>最低版本 ${st.minimum}</li><li>未完成 ${st.missed}</li><li>臨時休息 ${st.restUnplanned}（留在分母）</li><li>未記錄 ${st.unrecorded}</li>${st.short ? `<li>每週次數未達 ${st.short}</li>` : ''}${st.extra ? `<li>非排定日額外做了 ${st.extra}（不計入）</li>` : ''}</ul>
     <p>完整率＝完整÷排定；有執行率＝（完整＋最低）÷排定。最低版本不算成完整。</p></div>` : ''}`}
-  <p class="note">${rangeLabel}完成待辦 ${tasksDone} 件。休息不是失敗，偶爾中斷也不會歸零。</p>`;
+  <p class="note">${rangeLabel}完成待辦 ${tasksDone} 件</p>`;
 }
 
 export const actions = {

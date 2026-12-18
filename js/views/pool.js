@@ -1,5 +1,5 @@
-import { app, commit, openSheet, addTask, scheduleTasks, archiveTasks, restoreTask, toggleTaskDone, deleteTasks, undeleteTasks, reorderTasks } from '../core.js';
-import { esc, ICON, toast } from '../ui.js';
+import { app, commit, openSheet, addTask, scheduleTasks, archiveTasks, restoreTask, toggleTaskDone, deleteTasks, reorderTasks } from '../core.js';
+import { esc, ICON, toast, askConfirm, helpTip } from '../ui.js';
 import { taskFlags, poolOrder } from '../logic.js';
 import { taskRow } from './today.js';
 
@@ -9,9 +9,9 @@ const matcher = () => { const q = app.UI.poolSearch.trim().toLowerCase(); return
 
 /* 記事本分成三段：今天要做／排在之後／還沒安排。篩選只是決定顯示哪幾段 */
 const GROUPS = [
-  ['today', '今天要做', '按右邊「今天」可以退回池裡', (t, d) => t.scheduledDate === d],
+  ['today', '今天要做', '', (t, d) => t.scheduledDate === d],
   ['later', '排在之後', '', (t, d) => t.scheduledDate && t.scheduledDate !== d],
-  ['inbox', '還沒安排', '想好哪天做，按「＋今天」或點進去排日期', (t) => !t.scheduledDate],
+  ['inbox', '還沒安排', '', (t) => !t.scheduledDate],
 ];
 
 /** 未完成列表（搜尋時只更新這一塊，避免輸入框被重建、手機鍵盤收起） */
@@ -19,7 +19,7 @@ function rowsHTML() {
   const U = app.UI; const today = app.today; const match = matcher();
   const open = app.S.tasks.filter((t) => t.status !== 'done' && t.status !== 'archived' && match(t));
   const row = (t) => U.poolMulti ? taskRow(t, { pool: true, showSched: true })
-    : `<div class="swipe" data-swipe="${t.id}"><div class="swipe-bg" aria-hidden="true">${ICON.trash}<span>刪除</span></div>${taskRow(t, { pool: true, showSched: true, drag: true })}</div>`;
+    : `<div class="swipe" data-swipe="${t.id}"><div class="swipe-bg"><button class="swipe-del" data-act="pool-del" data-id="${t.id}" tabindex="-1" aria-label="刪除：${esc(t.title)}">${ICON.trash}<span>刪除</span></button></div>${taskRow(t, { pool: true, showSched: true, drag: true })}</div>`;
   const parts = GROUPS.filter(([k]) => U.poolFilter === 'all' || U.poolFilter === k).map(([k, name, hint, test]) => {
     const list = poolOrder(open.filter((t) => test(t, today)), today);
     if (!list.length && U.poolFilter === 'all') return '';
@@ -42,7 +42,7 @@ export function render() {
   const overdue = open.filter((t) => taskFlags(t, today).overdue).length;
   const sel = U.poolSel.size;
 
-  return `<div class="pool-head"><h1 class="hand page-title">待辦池</h1><span class="hand thin muted">想到就先寫下來</span></div>
+  return `<div class="pool-head"><h1 class="hand page-title">待辦池${helpTip('pool', '左邊方框＝做完了；右邊「＋今天」＝排進今天。往左滑露出刪除，按住 ≡ 可以調整順序。')}</h1></div>
   <form class="write-line" data-form="pool-add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><use href="#i-plus"/></g></svg><input name="title" aria-label="新待辦" placeholder="寫下一件事…" autocomplete="off" enterkeyhint="done"><button type="submit" class="linkbtn strong">放進池裡</button></form>
   <div class="tabs-line" role="group" aria-label="篩選">${FILTERS.map(([k, v]) => `<button class="tabw ${U.poolFilter === k ? 'active' : ''}" data-act="pool-filter" data-v="${k}" aria-pressed="${U.poolFilter === k}">${v}<span class="cnt">${count(k)}</span></button>`).join('')}</div>
   <div class="pool-tools">${overdue ? `<span class="warn-note">有 ${overdue} 件逾期</span>` : '<span></span>'}<div class="head-right"><button class="iconbtn ${U.poolSearchOpen ? 'on' : ''}" data-act="pool-search-toggle" aria-label="搜尋" aria-pressed="${U.poolSearchOpen}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><use href="#i-search"/></g></svg></button><button class="linkbtn" data-act="pool-multi">${U.poolMulti ? '結束多選' : '多選'}</button></div></div>
@@ -50,9 +50,8 @@ export function render() {
   <div class="notepad">
     <div id="pool-rows">${rowsHTML()}</div>
   </div>
-  ${U.poolMulti ? '' : '<p class="note">左邊方框＝做完了；右邊「今天」＝排進今天。往右滑可以刪除，按住 ≡ 可以調整順序。</p>'}
   <button class="disclosure" data-act="pool-closed" aria-expanded="${U.poolShowClosed}">已完成／封存（${closed.length}）</button>
-  ${U.poolShowClosed ? `<div class="rows closed">${closed.slice(0, 60).map((t) => `<div class="task done"><div class="text"><strong>${esc(t.title)}</strong><span class="small">${t.status === 'done' ? '已完成' + (t.completedDate ? ' · ' + t.completedDate.slice(5).replace('-', '/') : '') : '已封存'} · ${esc(t.category)}</span></div><button class="linkbtn" data-act="pool-restore" data-id="${t.id}">${t.status === 'done' ? '改回未完成' : '還原'}</button></div>`).join('') || '<p class="empty">沒有紀錄。</p>'}</div>` : ''}
+  ${U.poolShowClosed ? `<div class="rows closed">${closed.slice(0, 60).map((t) => `<div class="task done"><div class="text"><strong>${esc(t.title)}</strong><span class="small">${t.status === 'done' ? '已完成' + (t.completedDate ? ' · ' + t.completedDate.slice(5).replace('-', '/') : '') : '已封存'}${t.category && t.category !== '未分類' ? ' · ' + esc(t.category) : ''}</span></div><button class="linkbtn" data-act="pool-restore" data-id="${t.id}">${t.status === 'done' ? '改回未完成' : '還原'}</button></div>`).join('') || '<p class="empty">沒有紀錄。</p>'}</div>` : ''}
   <button class="linkbtn back-today" data-act="goto" data-tab="today">回到今天 →</button>
   ${U.poolMulti ? `<div class="multibar" role="toolbar" aria-label="多選操作"><span>${sel ? `已選 ${sel} 件` : '點選事情'}</span>
     <button data-act="multi-today" ${sel ? '' : 'disabled'}>加入今天</button><button data-act="multi-date" ${sel ? '' : 'disabled'}>改日期</button><button data-act="multi-done" ${sel ? '' : 'disabled'}>完成</button><button data-act="multi-archive" ${sel ? '' : 'disabled'}>封存</button></div>` : ''}`;
@@ -79,6 +78,7 @@ export const actions = {
     const nm = t.title.length > 12 ? t.title.slice(0, 12) + '…' : t.title;
     toast(`做完了「${nm}」，移到已完成`, { label: '復原', run: () => toggleTaskDone(id) });
   },
+  'pool-del'(el) { confirmDelete(el.dataset.id); },
   'pool-sel'(el) { const s = app.UI.poolSel; s.has(el.dataset.id) ? s.delete(el.dataset.id) : s.add(el.dataset.id); app.render(); },
   'pool-multi'() { app.UI.poolMulti ? endMulti() : (app.UI.poolMulti = true); app.render(); },
   'pool-closed'() { app.UI.poolShowClosed = !app.UI.poolShowClosed; app.render(); },
@@ -94,40 +94,51 @@ export const actions = {
 };
 export { endMulti };
 
-/* ---------- 右滑刪除（只在待辦池、非多選時） ----------
-   往右滑超過約三分之一列寬放開＝刪除（可在提示列按「復原」）；滑不夠會彈回。
-   垂直捲動不受影響（touch-action: pan-y）。 */
-function removeWithUndo(id) {
-  const t = app.S.tasks.find((x) => x.id === id); if (!t) return;
-  const removed = deleteTasks([id]);
-  app.UI.poolSel.delete(id);
-  toast(`已刪除「${t.title.length > 12 ? t.title.slice(0, 12) + '…' : t.title}」`, { label: '復原', run: () => undeleteTasks(removed) });
+/* ---------- 左滑露出刪除（只在待辦池、非多選時） ----------
+   往左滑：右邊露出垃圾桶，滑動本身不會刪除。點垃圾桶 → 確認視窗（顯示事情名稱）→ 確認才刪。
+   點其他地方或往右滑回去就收起。垂直捲動不受影響（touch-action: pan-y），拖曳 ≡ 不會觸發。 */
+const REVEAL = 76;
+let openBox = null;
+function closeOpen(anim = true) {
+  if (!openBox) return;
+  const row = openBox.querySelector('.task');
+  if (row) { row.style.transition = anim && !reduced() ? 'transform .18s ease' : 'none'; row.style.transform = ''; }
+  openBox.classList.remove('open', 'swiping');
+  const del = openBox.querySelector('.swipe-del'); if (del) del.tabIndex = -1;
+  openBox = null;
 }
 
-let sw = null; // { box, row, x0, y0, dx, mode: 'wait'|'h'|'v', w }
+let sw = null; // { box, row, x0, y0, dx, base, mode: 'wait'|'h'|'v' }
 let swallowClick = false;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 document.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || sw || dg) return;
-  if (e.target.closest && e.target.closest('.drag-handle')) return;
-  const box = e.target.closest && e.target.closest('.swipe');
+  const t = e.target;
+  if (openBox && !(t.closest && (t.closest('.swipe-del') || t.closest('#confirm')))) {
+    // 點其他地方＝收起；點在已打開的那一列上，這次點擊不算
+    if (openBox.contains(t)) { swallowClick = true; setTimeout(() => { swallowClick = false; }, 350); }
+    closeOpen();
+    return;
+  }
+  if (t.closest && (t.closest('.drag-handle') || t.closest('.swipe-del'))) return;
+  const box = t.closest && t.closest('.swipe');
   if (!box) return;
-  const row = box.querySelector('.task');
-  sw = { box, row, x0: e.clientX, y0: e.clientY, dx: 0, mode: 'wait', w: box.offsetWidth, id: e.pointerId };
+  sw = { box, row: box.querySelector('.task'), x0: e.clientX, y0: e.clientY, dx: 0, mode: 'wait', id: e.pointerId };
 });
 document.addEventListener('pointermove', (e) => {
   if (!sw || e.pointerId !== sw.id) return;
   const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
   if (sw.mode === 'wait') {
     if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-    sw.mode = dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v';
+    sw.mode = dx < 0 && Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v';
     if (sw.mode === 'h') { sw.row.style.transition = 'none'; sw.box.classList.add('swiping'); try { sw.box.setPointerCapture(e.pointerId); } catch (_) { /* 舊瀏覽器 */ } }
   }
   if (sw.mode !== 'h') return;
-  sw.dx = Math.max(0, dx);
+  // 超過露出寬度後變得很難拉（像橡皮筋），不會一路滑掉
+  const raw = Math.min(0, dx);
+  sw.dx = raw < -REVEAL ? -REVEAL + (raw + REVEAL) * 0.25 : raw;
   sw.row.style.transform = `translateX(${sw.dx}px)`;
-  sw.box.classList.toggle('armed', sw.dx > sw.w * 0.34);
 });
 function endSwipe(e) {
   if (!sw || (e && e.pointerId !== sw.id)) return;
@@ -135,19 +146,31 @@ function endSwipe(e) {
   if (s.mode === 'wait') return;
   swallowClick = true; setTimeout(() => { swallowClick = false; }, 350);
   if (s.mode !== 'h') return;
-  s.row.style.transition = reduced() ? 'none' : 'transform .2s ease';
-  if (s.dx > s.w * 0.34) {
-    s.row.style.transform = `translateX(${s.w}px)`;
-    setTimeout(() => removeWithUndo(s.box.dataset.swipe), reduced() ? 0 : 180);
+  s.row.style.transition = reduced() ? 'none' : 'transform .18s ease';
+  if (s.dx < -REVEAL / 2) {
+    s.row.style.transform = `translateX(${-REVEAL}px)`;
+    s.box.classList.add('open'); openBox = s.box;
+    const del = s.box.querySelector('.swipe-del'); if (del) del.tabIndex = 0;
   } else {
     s.row.style.transform = '';
-    s.box.classList.remove('swiping', 'armed');
+    s.box.classList.remove('swiping');
   }
 }
 document.addEventListener('pointerup', endSwipe);
 document.addEventListener('pointercancel', endSwipe);
 // 滑動後放開不要被當成「點一下」（避免誤開編輯或誤勾今天）
-document.addEventListener('click', (e) => { if (swallowClick && e.target.closest && e.target.closest('.swipe')) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
+document.addEventListener('click', (e) => { if (swallowClick && e.target.closest && e.target.closest('.swipe') && !e.target.closest('.swipe-del')) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
+document.addEventListener('scroll', () => { if (openBox && document.getElementById('confirm').hidden) closeOpen(); }, { passive: true });
+
+async function confirmDelete(id) {
+  const t = app.S.tasks.find((x) => x.id === id); if (!t) return;
+  const ok = await askConfirm(`刪除「${t.title}」？`, { ok: '確認刪除', cancel: '取消', danger: true });
+  if (!ok) { closeOpen(); return; }
+  openBox = null;
+  deleteTasks([id]);
+  app.UI.poolSel.delete(id);
+  toast('已刪除');
+}
 
 /* ---------- 拖曳排序：按住右側 ≡ 上下拖；放開就存（鍵盤：在 ≡ 上按上下鍵） ---------- */
 let dg = null; // { box, list, y0, id }
