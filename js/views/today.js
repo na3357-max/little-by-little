@@ -175,14 +175,14 @@ function stampSlot(it) {
   const sub = SUB[st];
   const open = st === 'none';
   const label = open ? `完成並蓋章：${name}（按住可以選其他狀態）` : `${name}：${sub[0]}，點一下修改`;
-  return `<div class="slot">
+  return `<div class="slot ${fx ? 'fx' : ''}">
     <button class="stamp-btn" data-act="${open ? 'habit-stamp' : 'habit-menu'}" data-id="${h.id}" aria-label="${esc(label)}">${mark}${fx ? STAMPER : ''}</button>
     <span class="slot-name">${esc(name)}</span>
     ${sub ? `<span class="slot-sub hand ${sub[1]}">${sub[0]}</span>` : ''}
   </div>`;
 }
 
-const STAMPER = '<svg class="stamper" viewBox="0 0 64 92" aria-hidden="true"><g filter="url(#pencil)" stroke="#36342D" stroke-width="1.5" stroke-linejoin="round"><path d="M32 4c7 0 11.5 4.5 11 10.5-.4 5-4 8-5.6 10.5l-.2 14H26.8l-.2-14c-1.6-2.5-5.2-5.5-5.6-10.5C20.5 8.5 25 4 32 4z" fill="#C99463"/><path d="M10 40c14-.8 30-.8 44 0l1.2 16c-15.4.8-31 .8-46.4 0z" fill="#EBDDB8"/><path d="M8.6 56.6c15.6.7 31.2.7 46.8 0l-.6 6.6c-15 .6-30.6.6-45.6 0z" fill="#5C6B4E"/></g></svg>';
+const STAMPER = '<svg class="stamper" viewBox="0 0 64 92" aria-hidden="true"><g stroke="#36342D" stroke-width="1.5" stroke-linejoin="round"><path d="M32 4c7 0 11.5 4.5 11 10.5-.4 5-4 8-5.6 10.5l-.2 14H26.8l-.2-14c-1.6-2.5-5.2-5.5-5.6-10.5C20.5 8.5 25 4 32 4z" fill="#C99463"/><path d="M10 40c14-.8 30-.8 44 0l1.2 16c-15.4.8-31 .8-46.4 0z" fill="#EBDDB8"/><path d="M8.6 56.6c15.6.7 31.2.7 46.8 0l-.6 6.6c-15 .6-30.6.6-45.6 0z" fill="#5C6B4E"/></g></svg>';
 
 function stampCard(items) {
   if (!items.length) return '<p class="empty">今天沒有排定的小習慣。<button class="linkbtn" data-act="goto" data-tab="plan">去月計畫調整</button></p>';
@@ -205,7 +205,8 @@ let fxTimer = null;
 /** 蓋章動畫：狀態已經先存好，這裡只是裝飾；可以連續蓋 */
 function stampFx(id) {
   app.UI.stampFx = { id, at: Date.now() };
-  try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* 不支援就算了 */ }
+  // 印章碰到紙的那一刻才震（約 150ms）；iPhone 瀏覽器不支援就只有畫面
+  setTimeout(() => { try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) { /* 不支援就算了 */ } }, 150);
   clearTimeout(fxTimer);
   fxTimer = setTimeout(() => { app.UI.stampFx = null; if (app.UI.tab === 'today' && !app.UI.sheet) app.render(); }, 780);
 }
@@ -255,7 +256,7 @@ export const actions = {
     const ids = app.S.tasks.filter((t) => { const f = taskFlags(t, today); return f.today && !f.overdue && !f.dueToday; }).map((t) => t.id);
     if (!ids.length) return;
     scheduleTasks(ids, null);
-    toast(`${ids.length} 件放回待辦池`, { label: '復原', run: () => scheduleTasks(ids, today) });
+    toast(`${ids.length} 件放回待辦池`, { label: '復原', run: () => scheduleTasks(ids, today, { keepOrder: true }) });
   },
   'task-edit'(el) { openSheet('taskEdit', { id: el.dataset.id }); },
   'add-today'(el) { scheduleTasks([el.dataset.id], app.today); },

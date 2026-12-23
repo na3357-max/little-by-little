@@ -19,8 +19,8 @@ const GROUPS = [
 function rowsHTML() {
   const U = app.UI; const today = app.today; const match = matcher();
   const open = app.S.tasks.filter((t) => t.status !== 'done' && t.status !== 'archived' && match(t));
-  const row = (t) => U.poolMulti ? taskRow(t, { pool: true, showSched: true })
-    : `<div class="swipe" data-swipe="${t.id}" data-sort="${t.id}"><div class="swipe-bg"><button class="swipe-del" data-act="pool-del" data-id="${t.id}" tabindex="-1" aria-label="刪除：${esc(t.title)}">${ICON.trash}<span>刪除</span></button></div>${taskRow(t, { pool: true, showSched: true, drag: true, fresh: (U.poolNew || [])[0] === t.id })}</div>`;
+  const row = (t, drag) => U.poolMulti ? taskRow(t, { pool: true, showSched: true })
+    : `<div class="swipe" data-swipe="${t.id}" data-sort="${t.id}"><div class="swipe-bg"><button class="swipe-del" data-act="pool-del" data-id="${t.id}" tabindex="-1" aria-label="刪除：${esc(t.title)}">${ICON.trash}<span>刪除</span></button></div>${taskRow(t, { pool: true, showSched: true, drag, fresh: (U.poolNew || [])[0] === t.id })}</div>`;
   // 剛寫下的排在最上面，馬上看得到（拖曳過後就照拖好的順序）
   const freshFirst = (list) => { const ids = U.poolNew || []; return ids.length ? [...ids.map((id) => list.find((t) => t.id === id)).filter(Boolean), ...list.filter((t) => !ids.includes(t.id))] : list; };
   const parts = GROUPS.filter(([k]) => U.poolFilter === 'all' || U.poolFilter === k).map(([k, name, hint, test]) => {
@@ -31,15 +31,11 @@ function rowsHTML() {
     const shown = fold && !U.poolMore ? list.slice(0, FOLD) : list;
     const min = app.S.settings.dailyMin;
     const doneN = k === 'today' ? app.S.tasks.filter((t) => doneOn(t, today)).length : 0;
-    const left = Math.max(0, min - doneN);
-    const counted = k === 'today' && min > 0 && list.length > 0 && !U.poolSearch.trim();
-    // 綠線畫在第 left 件下面：用位置決定，拖曳途中也會跟著換
-    const cut = counted && left > 0 && list.length > left && !U.poolMulti ? ` cut-${left}` : '';
-    const note = !counted ? '' : left === 0 ? '✓ 今天達標了，剩下的有餘力再做。' : cut ? `綠線以上 ${left} 件做完就達標，拖曳可以換。` : list.length === left ? `今天的 ${min} 件已經夠了，再加的算有餘力。` : '';
+    const note = k !== 'today' || !(min > 0) || !list.length || U.poolSearch.trim() ? '' : doneN >= min ? '✓ 今天達標了，剩下的有餘力再做。' : list.length + doneN >= min ? `今天的 ${min} 件已經夠了，再加的算有餘力。` : '';
     return `<section class="pad-group g-${k}">
       <h3 class="pad-h"><span class="hand">${name}</span><span class="pad-n">${list.length}</span></h3>
       ${note ? `<p class="pad-enough">${note}</p>` : ''}
-      <div class="rows${cut}">${shown.length ? shown.map(row).join('') : '<p class="empty">這裡目前沒有事情。</p>'}</div>
+      <div class="rows">${shown.length ? shown.map((t) => row(t, k !== 'today')).join('') : '<p class="empty">這裡目前沒有事情。</p>'}</div>
       ${fold ? `<button class="disclosure small-dis" data-act="pool-more" aria-expanded="${!!U.poolMore}">${U.poolMore ? '收起來' : `還有 ${list.length - FOLD} 件`}</button>` : ''}
       ${hint && list.length && !U.poolMulti ? `<p class="pad-hint">${hint}</p>` : ''}
     </section>`;
@@ -58,7 +54,7 @@ export function render() {
   const sel = U.poolSel.size;
 
   const last = (U.poolNew || []).map((id) => S.tasks.find((t) => t.id === id)).find(Boolean);
-  return `<div class="pool-head"><h1 class="hand page-title">待辦池${helpTip('pool', '左邊圓圈＝做完了；右邊「＋今天」＝排進今天。往左滑露出刪除，按住 ≡ 可以調整順序。')}</h1></div>
+  return `<div class="pool-head"><h1 class="hand page-title">待辦池${helpTip('pool', '左邊圓圈＝做完了；右邊「＋今天」＝排進今天。往左滑露出刪除，按住 ≡ 可以調整優先順序；今天要先做哪件，到今天頁調整。')}</h1></div>
   <form class="write-big" data-form="pool-add"><input name="title" aria-label="新待辦" placeholder="想到什麼，先寫下來" autocomplete="off" enterkeyhint="done"><button type="submit" aria-label="放進待辦池"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g><use href="#i-plus"/></g></svg></button></form>
   <p class="write-ok" role="status">${last ? `✓ 已放進「${esc(last.title)}」` : ''}</p>
   <div class="tabs-line" role="group" aria-label="篩選">${FILTERS.map(([k, v]) => `<button class="tabw ${U.poolFilter === k ? 'active' : ''}" data-act="pool-filter" data-v="${k}" aria-pressed="${U.poolFilter === k}">${v}<span class="cnt">${count(k)}</span></button>`).join('')}</div>
@@ -195,38 +191,67 @@ let dg = null; // { box, list, y0, id }
 const rowsBoxes = (list) => [...list.querySelectorAll(':scope > [data-sort]')];
 const saveOrder = (list) => { app.UI.poolNew = []; reorderTasks(rowsBoxes(list).map((b) => b.dataset.sort)); };
 
+const still = () => reduced() || document.body.classList.contains('reduce-motion');
+const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) { /* 不支援就算了 */ } };
+const SPRING = 'cubic-bezier(.2, 1.35, .4, 1)';
+/** 從目前的位移滑回定位 */
+function glide(el, from, ms, easing) {
+  if (still() || !el || !el.animate || Math.abs(from) < 1) return;
+  el.animate([{ transform: `translateY(${from}px)` }, { transform: 'translateY(0)' }], { duration: ms, easing });
+}
+/** 和旁邊那列交換：只搬旁邊的列，被拖的列留在原處，手指才不會脫手 */
+function swap(sib, down) {
+  const top = dg.box.offsetTop, was = sib.offsetTop;
+  dg.list.insertBefore(sib, down ? dg.box : dg.box.nextSibling);
+  dg.y0 += dg.box.offsetTop - top; dg.moved = true;
+  glide(sib, was - sib.offsetTop, 200, 'cubic-bezier(.2, .8, .3, 1)');
+  buzz(6);
+}
+function follow() {
+  // 手指移得快時一次跨好幾列
+  for (let guard = 0; guard < 50; guard++) {
+    const dy = dg.y - dg.y0;
+    const next = dg.box.nextElementSibling, prev = dg.box.previousElementSibling;
+    if (next && next.dataset.sort && dy > next.offsetHeight * .55) swap(next, true);
+    else if (prev && prev.dataset.sort && dy < -prev.offsetHeight * .55) swap(prev, false);
+    else break;
+  }
+  dg.box.style.transform = `translateY(${dg.y - dg.y0}px)`;
+}
+/** 停在上下邊緣時持續捲動，越靠邊越快（手指不動也會捲） */
+function edgeScroll() {
+  if (!dg) return;
+  const top = 80, bottom = innerHeight - 150;
+  const s = dg.y < top ? -Math.min(12, (top - dg.y) / 6) : dg.y > bottom ? Math.min(12, (dg.y - bottom) / 6) : 0;
+  if (s) { const before = scrollY; scrollBy(0, s); if (scrollY !== before) { dg.y0 -= scrollY - before; follow(); } }
+  dg.raf = requestAnimationFrame(edgeScroll);
+}
+
 document.addEventListener('pointerdown', (e) => {
   const h = e.target.closest && e.target.closest('.drag-handle');
-  if (!h || e.button !== 0) return;
+  if (!h || e.button !== 0 || dg) return;
   const box = h.closest('[data-sort]'); if (!box) return;
   e.preventDefault();
-  dg = { box, list: box.parentElement, y0: e.clientY, id: e.pointerId, moved: false };
-  box.classList.add('dragging');
+  dg = { box, list: box.parentElement, y0: e.clientY, y: e.clientY, id: e.pointerId, moved: false };
+  box.classList.add('dragging'); dg.list.classList.add('sorting');
+  buzz(12);
   try { h.setPointerCapture(e.pointerId); } catch (_) { /* 舊瀏覽器 */ }
+  dg.raf = requestAnimationFrame(edgeScroll);
 });
 document.addEventListener('pointermove', (e) => {
   if (!dg || e.pointerId !== dg.id) return;
   e.preventDefault();
-  // 靠近上下邊緣時自動捲動
-  const edge = 70; let s = 0;
-  if (e.clientY < edge) s = -8; else if (e.clientY > innerHeight - edge - 72) s = 8;
-  if (s) { const before = scrollY; scrollBy(0, s); dg.y0 -= scrollY - before; }
-  // 手指移得快時一次跨好幾列
-  for (let guard = 0; guard < 50; guard++) {
-    const dy0 = e.clientY - dg.y0;
-    const next = dg.box.nextElementSibling, prev = dg.box.previousElementSibling;
-    if (next && next.dataset.sort && dy0 > next.offsetHeight / 2) { dg.list.insertBefore(next, dg.box); dg.y0 += next.offsetHeight; dg.moved = true; }
-    else if (prev && prev.dataset.sort && dy0 < -prev.offsetHeight / 2) { dg.list.insertBefore(dg.box, prev); dg.y0 -= prev.offsetHeight; dg.moved = true; }
-    else break;
-  }
-  const dy = e.clientY - dg.y0;
-  dg.box.style.transform = `translateY(${dy}px)`;
+  dg.y = e.clientY; follow();
 }, { passive: false });
 function endDrag(e) {
   if (!dg || (e && e.pointerId !== dg.id)) return;
-  const d = dg; dg = null;
-  d.box.style.transform = ''; d.box.classList.remove('dragging');
-  if (d.moved) saveOrder(d.list);
+  const d = dg; dg = null; cancelAnimationFrame(d.raf);
+  d.box.style.transform = ''; d.box.classList.remove('dragging'); d.list.classList.remove('sorting');
+  if (d.moved) saveOrder(d.list); // 先存好，下面只是放下的動畫
+  const box = d.moved ? document.querySelector(`[data-sort="${d.box.dataset.sort}"]`) : d.box;
+  if (!box) return;
+  glide(box, d.y - d.y0, 280, SPRING);
+  if (d.moved) { buzz(10); box.classList.add('dropped'); setTimeout(() => box.classList.remove('dropped'), 500); }
 }
 document.addEventListener('pointerup', endDrag);
 document.addEventListener('pointercancel', endDrag);
