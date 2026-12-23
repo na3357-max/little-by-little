@@ -711,7 +711,7 @@ body::before { background: var(--paper); background-image: none; }
 
 /* 標題一律黑體；辰宇落雁只留給 Logo 和招呼語 */
 .hand, .hand.thin { font-family: var(--sans); -webkit-text-stroke: 0; letter-spacing: 0; font-weight: inherit; }
-.brand { font-family: var(--hand); font-size: 22px; font-weight: 400; letter-spacing: 1px; -webkit-text-stroke: .4px currentColor; }
+.brand { font-family: var(--sans); font-size: 17px; font-weight: 700; letter-spacing: 3px; -webkit-text-stroke: 0; }
 h1, .page-title { font-family: var(--sans); font-size: 27px; font-weight: 700; letter-spacing: 0; line-height: 1.3; margin: 0; }
 h2 { font-size: 19px; font-weight: 700; letter-spacing: 0; line-height: 1.4; }
 .muted, .tiny, .small, .task .small { color: var(--muted); }
