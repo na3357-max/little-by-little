@@ -24,18 +24,22 @@ function rowsHTML() {
   // 剛寫下的排在最上面，馬上看得到（拖曳過後就照拖好的順序）
   const freshFirst = (list) => { const ids = U.poolNew || []; return ids.length ? [...ids.map((id) => list.find((t) => t.id === id)).filter(Boolean), ...list.filter((t) => !ids.includes(t.id))] : list; };
   const parts = GROUPS.filter(([k]) => U.poolFilter === 'all' || U.poolFilter === k).map(([k, name, hint, test]) => {
-    const list = freshFirst(poolOrder(open.filter((t) => test(t, today)), today));
+    const sorted = poolOrder(open.filter((t) => test(t, today)), today); const list = k === 'today' ? sorted : freshFirst(sorted); // 今天這段要和今天頁同順序
     if (!list.length && U.poolFilter === 'all') return '';
     // 一次看到太多會不知道從哪開始：「全部」裡還沒安排的先露出 5 件（搜尋、多選、單看這段時全部列出）
     const fold = k === 'inbox' && U.poolFilter === 'all' && !U.poolMulti && !U.poolSearch.trim() && list.length > FOLD;
     const shown = fold && !U.poolMore ? list.slice(0, FOLD) : list;
     const min = app.S.settings.dailyMin;
     const doneN = k === 'today' ? app.S.tasks.filter((t) => doneOn(t, today)).length : 0;
-    const enough = k === 'today' && min > 0 && list.length && list.length + doneN >= min;
+    const left = Math.max(0, min - doneN);
+    const counted = k === 'today' && min > 0 && list.length > 0 && !U.poolSearch.trim();
+    // 綠線畫在第 left 件下面：用位置決定，拖曳途中也會跟著換
+    const cut = counted && left > 0 && list.length > left && !U.poolMulti ? ` cut-${left}` : '';
+    const note = !counted ? '' : left === 0 ? '✓ 今天達標了，剩下的有餘力再做。' : cut ? `綠線以上 ${left} 件做完就達標，拖曳可以換。` : list.length === left ? `今天的 ${min} 件已經夠了，再加的算有餘力。` : '';
     return `<section class="pad-group g-${k}">
       <h3 class="pad-h"><span class="hand">${name}</span><span class="pad-n">${list.length}</span></h3>
-      ${enough ? `<p class="pad-enough">今天的 ${min} 件已經夠了，再加的算有餘力。</p>` : ''}
-      <div class="rows">${shown.length ? shown.map(row).join('') : '<p class="empty">這裡目前沒有事情。</p>'}</div>
+      ${note ? `<p class="pad-enough">${note}</p>` : ''}
+      <div class="rows${cut}">${shown.length ? shown.map(row).join('') : '<p class="empty">這裡目前沒有事情。</p>'}</div>
       ${fold ? `<button class="disclosure small-dis" data-act="pool-more" aria-expanded="${!!U.poolMore}">${U.poolMore ? '收起來' : `還有 ${list.length - FOLD} 件`}</button>` : ''}
       ${hint && list.length && !U.poolMulti ? `<p class="pad-hint">${hint}</p>` : ''}
     </section>`;
