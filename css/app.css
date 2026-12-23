@@ -1082,3 +1082,60 @@ body.reduce-motion .slot.fx, body.reduce-motion .slot.fx .stamp-btn::after, body
 /* 背景：細細的方格紙（1px 淡線、18px 一格），跟著內容一起捲動；卡片維持純白 */
 :root { --grid: rgba(176, 138, 78, .065); }
 #app { background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 18px 18px; background-position: center top; }
+
+/* ---------- 黑貓的動作（今天頁） ----------
+   平常分成身體和尾巴兩塊；拉長時身體再切成頭、中段、腳。線條沒有重畫 */
+.cat.mini .cat-img { position: relative; flex: none; }
+.cat.mini .cat-img i { display: none; position: absolute; inset: 0; background: inherit; background-image: var(--sprite); }
+.cat.mini.idle .cat-img { background-image: none; animation: c-breathe 3.6s ease-in-out infinite; }
+.cat.mini.idle .cat-img i { display: block; }
+.cat.mini.idle:not(.a-long) .c-head { background-image: none; }
+.cat.mini.idle:not(.a-long) .c-mid { display: none; }
+.cat-img .c-head { clip-path: inset(-5% -5% 40% -5%); }
+.cat-img .c-mid { clip-path: inset(60% 0 23% 0); transform-origin: 50% 77%; }
+.cat-img .c-foot { clip-path: polygon(-5% -5%, 105% -5%, 105% 77%, 75% 77%, 72% 88%, 66% 90%, 66% 101%, -5% 101%); }
+.cat.mini.a-long .c-foot { clip-path: polygon(0 77%, 75% 77%, 72% 88%, 66% 90%, 66% 101%, 0 101%); }
+.cat-img .c-tail { clip-path: polygon(75% 77%, 102% 77%, 102% 101%, 66% 101%, 66% 90%, 72% 88%); transform-origin: 67% 92%; animation: c-tail 2.6s ease-in-out infinite; }
+.cat-img .c-head b { position: absolute; left: 32.5%; top: 14.8%; width: 10.5%; height: 4.4%; border-radius: 50%; background: #35312E; opacity: 0; animation: c-blink 4.6s linear infinite; }
+@keyframes c-breathe { 50% { transform: scale(.985, 1.018); } }
+@keyframes c-tail { 0%, 100% { transform: rotate(5deg); } 50% { transform: rotate(-22deg); } }
+@keyframes c-blink { 0%, 93%, 98%, 100% { opacity: 0; } 94%, 97% { opacity: 1; } }
+
+/* 從卡片後面冒出來／躲起來偷看（clip-path 的底邊＝卡片上緣） */
+.cat.mini.a-pop, .cat.mini.a-hide { clip-path: inset(-200px -40px 3px -40px); }
+.cat.mini.a-pop .cat-img { animation: c-pop .75s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes c-pop { from { transform: translateY(102%); } to { transform: none; } }
+.cat.mini.a-hide .cat-img { animation: c-hide 3.6s ease-in-out both; }
+@keyframes c-hide { 0% { transform: none; } 10%, 24% { transform: translateY(103%); } 32%, 46% { transform: translateY(63%); } 50% { transform: translateY(63%) rotate(-5deg); } 56% { transform: translateY(63%) rotate(5deg); } 62%, 70% { transform: translateY(63%); } 76%, 84% { transform: translateY(103%); } 93% { transform: translateY(-7%); } 100% { transform: none; } }
+
+/* 拉長：先長一點，再一路長到畫面外，最後彈回來 */
+.cat.mini.a-long .cat-img { animation: none; }
+.cat.mini.a-long .c-head { animation: c-long-head 3.4s ease-in-out both; }
+.cat.mini.a-long .c-mid { animation: c-long-mid 3.4s ease-in-out both; }
+.cat.mini.a-long .c-tail { animation-duration: .5s; }
+@keyframes c-long-head { 0% { transform: none; } 6% { transform: translateY(4px); } 18%, 32% { transform: translateY(-14px); } 54%, 68% { transform: translateY(-76px); } 80% { transform: translateY(6px); } 88% { transform: translateY(-5px); } 95% { transform: translateY(2px); } 100% { transform: none; } }
+@keyframes c-long-mid { 0% { transform: none; } 6% { transform: scaleY(.72); } 18%, 32% { transform: scaleY(1.99); } 54%, 68% { transform: scaleY(6.36); } 80% { transform: scaleY(.58); } 88% { transform: scaleY(1.355); } 95% { transform: scaleY(.86); } 100% { transform: none; } }
+
+/* 沿著卡片邊緣走過去，停一下再走回來 */
+.cat.mini.a-walk { animation: c-walk 5.2s linear both; }
+.cat.mini.a-walk .cat-img { animation: c-step .36s ease-in-out infinite; }
+.cat.mini.a-walk .c-tail { animation-duration: .72s; }
+@keyframes c-walk { 0% { transform: none; } 40%, 58% { transform: translateX(var(--go, -80px)); } 100% { transform: none; } }
+@keyframes c-step { 0%, 100% { transform: rotate(-4deg); } 25%, 75% { transform: translateY(-3px); } 50% { transform: rotate(4deg); } }
+
+/* 彎腰看今天的目標 */
+.cat.mini.a-bow .cat-img { animation: c-bow 2.4s ease-in-out both; }
+@keyframes c-bow { 0% { transform: rotate(-14deg) scaleY(1.08); } 14%, 34% { transform: none; } 44% { transform: rotate(4deg) scaleY(.96); } 54% { transform: none; } 64% { transform: rotate(4deg) scaleY(.96); } 74%, 90% { transform: none; } 100% { transform: rotate(-12deg) scaleY(1.06); } }
+
+/* 趴下睡著 */
+.cat.mini.a-nap .cat-img { animation: c-flop .5s cubic-bezier(.3, 1.5, .5, 1) both, c-snore 1.8s .5s ease-in-out infinite; }
+@keyframes c-flop { from { transform: translateY(-26px) scale(.8, 1.25); } to { transform: none; } }
+@keyframes c-snore { 50% { transform: scale(1.02, 1.07); } }
+
+/* 完成時的慶祝：後空翻、舉手跳、轉圈 */
+.cat.mini.a-flip .cat-img { transform-origin: 50% 55%; animation: c-flip 1.05s var(--t, 0ms) ease-in-out both; }
+.cat.mini.a-cheer .cat-img { animation: c-cheer 1.05s var(--t, 0ms) ease-in-out both; }
+.cat.mini.a-spin .cat-img { animation: c-spin 1.05s var(--t, 0ms) ease-in-out both; }
+@keyframes c-flip { 0% { transform: none; } 14% { transform: translateY(7px) scale(1.1, .84); } 45% { transform: translateY(-34px) rotate(-190deg); } 72% { transform: translateY(0) rotate(-360deg); } 80% { transform: translateY(6px) rotate(-360deg) scale(1.1, .86); } 90% { transform: translateY(-3px) rotate(-360deg) scale(.97, 1.04); } 100% { transform: rotate(-360deg); } }
+@keyframes c-cheer { 0%, 36%, 68%, 100% { transform: scale(1.06, .92); } 18% { transform: translateY(-20px) rotate(-7deg); } 52% { transform: translateY(-20px) rotate(7deg); } 84% { transform: translateY(-10px); } }
+@keyframes c-spin { 0% { transform: none; } 12% { transform: scale(1.08, .88); } 40% { transform: translateY(-18px) scaleX(-1); } 58% { transform: translateY(-18px) scaleX(1); } 74% { transform: translateY(-6px) scaleX(-1); } 88% { transform: scale(1.06, .92); } 100% { transform: none; } }
