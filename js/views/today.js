@@ -34,12 +34,13 @@ export function taskRow(t, opts = {}) {
   const f = taskFlags(t, app.today);
   const done = t.status === 'done';
   const meta = [];
-  if (t.category && t.category !== '未分類') meta.push(esc(t.category));
+  // brief（今天頁）：只留截止資訊，分類和估時點進去或在待辦池看
+  if (!opts.brief && t.category && t.category !== '未分類') meta.push(esc(t.category));
   if (f.overdue) meta.push(`<em class="warn">逾期 ${-diffDays(app.today, t.dueDate)} 天</em>`);
   else if (f.dueToday) meta.push('<em class="warn">今天截止</em>');
   else if (t.dueDate && t.status !== 'done') meta.push('截止 ' + relLabel(t.dueDate, app.today));
   if (opts.showSched && t.scheduledDate && t.scheduledDate !== app.today) meta.push(t.scheduledDate < app.today ? `原排 ${relLabel(t.scheduledDate, app.today)}` : '排在 ' + relLabel(t.scheduledDate, app.today));
-  if (Number.isFinite(t.estimateMinutes)) meta.push(t.estimateMinutes + ' 分');
+  if (!opts.brief && Number.isFinite(t.estimateMinutes)) meta.push(t.estimateMinutes + ' 分');
   const multi = opts.pool && app.UI.poolMulti;
   // 方框＝完成；待辦池右邊「今天」＝排進今天。兩件事分開
   const checkAct = multi ? 'pool-sel' : opts.pool ? 'pool-done' : 'task-done';
@@ -74,12 +75,9 @@ export function render() {
   const openTasks = poolOrder(todaysAll.filter((t) => t.status !== 'done'), today); // 和待辦池「今天要做」同一份、同一個順序
   const doneTasks = S.tasks.filter((t) => doneOn(t, today)); // 今天做完的都算，包含直接在待辦池打勾的
   const min = S.settings.dailyMin;
-  // 逾期、今天截止的排前面，不會被收進「有餘力再做」裡忘記
-  const due = (t) => { const f = taskFlags(t, today); return f.overdue || f.dueToday; };
-  const ordered = min > 0 ? [...openTasks.filter(due), ...openTasks.filter((t) => !due(t))] : openTasks;
-  const { focus, extra, reached } = splitDaily(ordered, doneTasks.length, min);
-  const extraDue = extra.filter(due).length;
-  const canReturn = reached && extra.length > extraDue;
+  // 今天選的事全部列出來，不收起；只用一條線標出做到哪裡算達標
+  const { focus, extra, reached } = splitDaily(openTasks, doneTasks.length, min);
+  const canReturn = reached && extra.some((t) => { const f = taskFlags(t, today); return !f.overdue && !f.dueToday; });
   const pose = catPose(items, todaysAll);
   const name = S.settings.nickname ? `嗨，${esc(S.settings.nickname)}` : '嗨';
   const execHabits = items.filter((it) => { const st = habitState(it); return st === 'full' || st === 'minimum'; }).length;
@@ -98,13 +96,11 @@ export function render() {
 
   ${goalStrip(items)}
 
-  <div class="section-head"><h2>今日待辦${helpTip('daymin', '件數設成「很累的那天也做得到」的數字。做到就算達標，多做的是加分，沒做的不算失敗。')}</h2><button class="pick-pool" data-act="goto" data-tab="pool">＋ 從待辦池挑</button></div>
-  ${dailyMinLine(min, doneTasks.length, reached)}
-  <div class="rows today-tasks">${openTasks.length ? focus.map((t) => taskRow(t)).join('')
+  <div class="section-head"><h2>今日待辦${openTasks.length ? `<span class="pad-n">${openTasks.length}</span>` : ''}</h2>${min > 0 ? `<span class="daymin-n ${reached ? 'reached' : ''}" role="status">${reached ? '✓ 今天達標了' : `做了 ${doneTasks.length}／${min}`}</span>` : ''}</div>
+  <section class="card"><div class="rows today-tasks">${openTasks.length ? focus.map((t) => taskRow(t, { brief: true })).join('') + (extra.length && !reached ? '<p class="min-line"><span>做到這裡就達標</span></p>' : '') + extra.map((t) => taskRow(t, { brief: true })).join('')
     : `<p class="empty">${doneTasks.length ? '今天的待辦都做完了。' : '今天還沒有待辦。'}</p>`}</div>
-  ${reached && extra.length ? '<p class="oneline">今天做到這裡就夠了，剩下的不算沒做完。</p>' : ''}
-  ${extra.length ? `<div class="extra-line"><button class="disclosure small-dis" data-act="extra-toggle" aria-expanded="${!!app.UI.extraOpen}">有餘力再做 ${extra.length} 件${extraDue ? `<em class="warn">（${extraDue} 件已到期）</em>` : ''}</button>${canReturn ? '<button class="linkbtn" data-act="extra-return">放回待辦池</button>' : ''}</div>
-    ${app.UI.extraOpen ? `<div class="rows extra-tasks">${extra.map((t) => taskRow(t)).join('')}</div>` : ''}` : ''}
+  ${dailyMinLine(min)}</section>
+  ${canReturn ? '<p class="oneline">剩下的今天不做也可以。<button class="linkbtn strong" data-act="extra-return">放回待辦池</button></p>' : ''}
   ${doneTasks.length ? `<button class="disclosure small-dis" data-act="done-toggle" aria-expanded="${!!app.UI.doneOpen}">已完成 ${doneTasks.length} 件</button>
     ${app.UI.doneOpen ? `<div class="rows done-rows">${doneTasks.map((t) => taskRow(t)).join('')}</div>` : ''}` : ''}
   ${stale.length ? `<p class="oneline">有 ${stale.length} 件是之前排的，要不要重新安排？<button class="linkbtn" data-act="stale-review">看看</button></p>` : ''}
@@ -112,7 +108,8 @@ export function render() {
 
   <div class="section-head habits-head"><h2>今天的小習慣${helpTip('stamp', '點空白印記＝完成並蓋章。點已蓋的章可以改成最低版本、休息或復原。按住空白印記不放，可以直接選最低版本或休息。')}</h2>${items.length ? `<span class="pad-n">蓋了 ${execHabits}／${items.length}</span>` : ''}</div>
   ${stampCard(items)}
-  ${backupNudge()}`;
+  ${backupNudge()}
+  <button class="linkbtn muted today-settings" data-act="open-settings">設定與備份</button>`;
 }
 
 /** 本月目標提醒：放在最上面，直接寫今天該做的那一步；點目標去月計畫 */
@@ -137,11 +134,11 @@ function goalStrip(items) {
 }
 
 /** 每日最低件數：可以直接改數字；做到就算今天達標，其他的都是多做的 */
-function dailyMinLine(min, done, reached) {
+function dailyMinLine(min) {
   const opts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option value="${n}" ${n === min ? 'selected' : ''}>${n ? `${n} 件` : '不設定'}</option>`).join('');
-  return `<div class="daymin ${reached ? 'reached' : ''}">
-    <label>每天至少做 <select data-change="daily-min" aria-label="每天至少完成幾件待辦">${opts}</select></label>
-    ${min > 0 ? `<span class="daymin-n" role="status">${reached ? '✓ 今天達標了' : `做了 ${done}／${min}`}</span>` : ''}
+  return `<div class="daymin">
+    <label>每天至少 <select data-change="daily-min" aria-label="每天至少完成幾件待辦">${opts}</select></label>
+    <button class="pick-pool" data-act="goto" data-tab="pool">＋ 從待辦池挑</button>
   </div>`;
 }
 
@@ -252,7 +249,6 @@ export const actions = {
     toggleTaskDone(el.dataset.id);
   },
   'done-toggle'() { app.UI.doneOpen = !app.UI.doneOpen; app.render(); },
-  'extra-toggle'() { app.UI.extraOpen = !app.UI.extraOpen; app.render(); },
   /* 達標後：把今天剩下的放回待辦池（逾期、今天截止的留著） */
   'extra-return'() {
     const today = app.today;
