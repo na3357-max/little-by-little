@@ -56,6 +56,34 @@ export function helpTip(key, text) {
   return `<button class="help-i" data-act="help-toggle" data-k="${key}" aria-expanded="${open}" aria-label="說明">?</button>${open ? `<span class="help-pop" role="note">${esc(text)}</span>` : ''}`;
 }
 
+/* ---------- 觸覺回饋 ----------
+   Android：navigator.vibrate。
+   iPhone：瀏覽器沒有震動功能，但手指真的點到系統開關（input switch）時會「叩」一下，
+   所以在按鈕上疊一個透明開關（hapOverlay），點到後再替使用者按下底下那顆按鈕。
+   buzz() 在 iPhone 是用程式去按隱藏開關，iOS 26.5 起被擋，只會沒反應、不會出錯。 */
+const hasSwitch = () => typeof HTMLInputElement !== 'undefined' && 'switch' in HTMLInputElement.prototype;
+let hapLabel = null;
+export function buzz(ms = 10) {
+  try {
+    if (navigator.vibrate) { navigator.vibrate(ms); return; }
+    if (!hasSwitch()) return;
+    if (!hapLabel) {
+      hapLabel = document.createElement('label'); hapLabel.className = 'hap-hidden'; hapLabel.setAttribute('aria-hidden', 'true');
+      hapLabel.innerHTML = '<input type="checkbox" switch tabindex="-1">';
+      hapLabel.addEventListener('click', (e) => e.stopPropagation());
+      document.body.appendChild(hapLabel);
+    }
+    hapLabel.click();
+  } catch (_) { /* 不支援就算了 */ }
+}
+/** 放在按鈕的正後面（同一個 .hap-wrap 裡） */
+export function hapOverlay() { return hasSwitch() ? '<input type="checkbox" switch class="hap" tabindex="-1" aria-hidden="true">' : ''; }
+if (typeof document !== 'undefined') document.addEventListener('change', (e) => {
+  const el = e.target; if (!el.classList || !el.classList.contains('hap')) return;
+  const btn = el.previousElementSibling;
+  setTimeout(() => { if (btn && btn.isConnected) btn.click(); }, 0); // 等系統開關切完、震完再重畫
+});
+
 export function toast(msg, action) {
   const el = document.getElementById('toast');
   el.innerHTML = `<span>${esc(msg)}</span>` + (action ? `<button type="button" data-toast-act="1">${esc(action.label)}</button>` : '');
