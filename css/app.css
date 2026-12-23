@@ -956,8 +956,6 @@ nav { background: rgba(253, 248, 238, .95); }
 .write-big button .ic { width: 26px; height: 26px; stroke-width: 2; }
 .write-ok { min-height: 22px; margin: 8px 0 8px 20px; font-size: 14px; line-height: 22px; color: var(--sage-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notepad .swipe > .task.fresh { background: #FFF9E3; }
-/* 達標線：綠線以上做完就達標 */
-.cut-1 > .swipe:nth-child(1)::after, .cut-2 > .swipe:nth-child(2)::after, .cut-3 > .swipe:nth-child(3)::after, .cut-4 > .swipe:nth-child(4)::after, .cut-5 > .swipe:nth-child(5)::after, .cut-6 > .swipe:nth-child(6)::after, .cut-7 > .swipe:nth-child(7)::after, .cut-8 > .swipe:nth-child(8)::after, .cut-9 > .swipe:nth-child(9)::after, .cut-10 > .swipe:nth-child(10)::after { content: ''; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 3px; background: var(--sage); }
 
 /* 待辦池、月計畫、成長手帳：同樣的白色圓角卡片 */
 .pad-group > .rows { margin-top: 8px; border-radius: 24px; background: var(--surface); box-shadow: var(--lift); overflow: hidden; }
@@ -970,3 +968,42 @@ nav { background: rgba(253, 248, 238, .95); }
 .goalcard, .sheet { border-radius: 24px; box-shadow: var(--lift); }
 .sheet { border: 0; }
 .gc-bar i { background: var(--ink); }
+
+/* ---------- 手感：拖曳 ---------- */
+.drag-handle { width: 44px; min-height: 48px; }
+[data-sort] > .task { transition: scale .16s cubic-bezier(.2, 1.4, .4, 1), box-shadow .16s ease, background-color .3s ease; }
+.sorting [data-sort] { will-change: transform; }
+.swipe.dragging, .sortrow.dragging { z-index: 5; border-bottom-color: transparent; }
+.swipe.dragging > .task, .sortrow.dragging > .task { scale: 1.035; border-radius: 16px; background: #FFFDF6; box-shadow: 0 12px 28px rgba(90, 65, 25, .22), 0 2px 6px rgba(90, 65, 25, .12); }
+.sorting [data-sort]:not(.dragging) > .task { opacity: .72; }
+.pad-group > .rows.sorting { overflow: visible; }
+.dropped > .task, .notepad .swipe.dropped > .task { background: #FFF3CC; }
+
+/* ---------- 手感：蓋章（0.15 秒就碰到紙） ---------- */
+.stamp-btn { transition: scale .12s ease-out; touch-action: manipulation; }
+.stamp-btn:active { scale: .88; }
+.gs-do { transition: scale .12s ease-out; }
+.gs-do:active { scale: .94; }
+.stamper { animation: drop .66s linear forwards; }
+@keyframes drop {
+  0% { transform: translate(-50%, -64px) rotate(-10deg); opacity: 0; animation-timing-function: cubic-bezier(.6, 0, 1, .7); }
+  6% { opacity: 1; }
+  23% { transform: translate(-50%, 0) scale(1.12, .8); opacity: 1; animation-timing-function: ease-out; }
+  34% { transform: translate(-50%, -2px) scale(.98, 1.03); }
+  50% { transform: translate(-50%, -2px); opacity: 1; animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
+  100% { transform: translate(-50%, -64px) rotate(8deg); opacity: 0; }
+}
+.imp.press { animation: press .66s linear both; }
+@keyframes press {
+  0%, 22% { opacity: 0; transform: rotate(var(--r)) scale(1.3); }
+  23% { opacity: 1; transform: rotate(var(--r)) scale(1.18); animation-timing-function: ease-out; }
+  36% { transform: rotate(var(--r)) scale(.93); }
+  52% { transform: rotate(var(--r)) scale(1.04); }
+  66%, 100% { opacity: 1; transform: rotate(var(--r)) scale(1); }
+}
+/* 碰到紙的瞬間：整格往下一沉、墨水圈散開 */
+.slot.fx { animation: thump .66s linear; }
+@keyframes thump { 0%, 22% { transform: none; } 26% { transform: translateY(4px) scale(.97); } 40% { transform: translateY(-2px) scale(1.01); } 54%, 100% { transform: none; } }
+.slot.fx .stamp-btn::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; border: 3px solid var(--sage); opacity: 0; pointer-events: none; animation: ink .66s linear; }
+@keyframes ink { 0%, 22% { opacity: 0; transform: scale(.85); } 24% { opacity: .75; transform: scale(.95); animation-timing-function: ease-out; } 80%, 100% { opacity: 0; transform: scale(1.65); } }
+body.reduce-motion .slot.fx, body.reduce-motion .slot.fx .stamp-btn::after, body.reduce-motion .imp.press { animation: none; }
