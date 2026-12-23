@@ -24,10 +24,49 @@ let poseTimer = null;
 /** 短暫切換姿勢後回到當日狀態 */
 function flashPose(pose, ms) {
   if (!app.S.settings.catEnabled) return;
-  app.UI.catPose = pose;
+  app.UI.catPose = pose; stopCat();
+  if (pose === 'happy') { joyAt = Date.now(); joyN += 1; }
   clearTimeout(poseTimer);
   poseTimer = setTimeout(() => { app.UI.catPose = null; if (app.UI.tab === 'today') app.render(); }, ms);
 }
+
+/* ---------- 黑貓的小動作 ----------
+   只換貓按鈕的 class，不重畫整頁，所以不會打斷拖曳或正在選的東西。
+   每個動作：[姿勢, 毫秒]，動畫寫在 css 的 a-<名稱> */
+const CAT_ACTS = { pop: ['idle', 800], long: ['idle', 3400], hide: ['idle', 3600], walk: ['idle', 5200], bow: ['lean', 2400], nap: ['sleep', 5200], flip: ['happy', 1100] };
+const TAP_ACTS = ['long', 'hide', 'flip', 'walk', 'nap'];
+const AUTO_ACTS = ['walk', 'hide', 'bow', 'long', 'nap'];
+const JOY = ['flip', 'cheer', 'spin'];
+let joyAt = 0; let joyN = -1; let actTimer = null; let actNow = null; let tapN = -1; let autoN = -1;
+function stopCat() { clearTimeout(actTimer); actNow = null; }
+const catEl = () => document.querySelector('#main .cat.mini');
+function playCat(name, msg = '') {
+  const el = catEl(); if (!el) return;
+  const hi = document.querySelector('#main .day-hi');
+  if (hi) { if (!hi.dataset.name) hi.dataset.name = hi.textContent; hi.textContent = msg || hi.dataset.name; }
+  if (name === 'walk') { // 只走到問候文字旁邊；空間不夠就改躲貓貓
+    const r = document.createRange(); r.selectNodeContents(hi); // 量文字本身的寬度，不是外框
+    const room = el.getBoundingClientRect().left - r.getBoundingClientRect().right - 10;
+    if (room < 36) name = 'hide'; else el.style.setProperty('--go', `${-Math.min(room, 130)}px`);
+  }
+  const [pose, ms] = CAT_ACTS[name];
+  stopCat(); actNow = name;
+  el.className = `cat mini ${pose}`; void el.offsetWidth; // 讓同一個動作可以重新播放
+  el.classList.add(`a-${name}`);
+  actTimer = setTimeout(() => {
+    actNow = null;
+    if (el.isConnected) { el.className = `cat mini ${el.dataset.pose}`; if (hi) hi.textContent = hi.dataset.name; }
+  }, ms);
+}
+/* 每 7～12 秒自己動一下；沒在看「今天」、開著面板、正在拖曳時不動 */
+function catLoop(wait) {
+  setTimeout(() => {
+    const free = app.S && app.UI.tab === 'today' && !app.UI.sheet && !app.UI.catPose && !actNow && document.visibilityState === 'visible' && !document.querySelector('.dragging');
+    if (free && catEl() && !matchMedia('(prefers-reduced-motion: reduce)').matches) { autoN += 1; playCat(AUTO_ACTS[autoN % AUTO_ACTS.length]); }
+    catLoop(7000 + Math.random() * 5000);
+  }, wait);
+}
+let catMet = false;
 
 /** 待辦一列（「今天」與「待辦池」共用）。沒設分類、沒估時間就不寫 */
 export function taskRow(t, opts = {}) {
@@ -86,12 +125,15 @@ export function render() {
   const cat = S.settings.catEnabled;
   const [, mm, dd] = today.split('-').map(Number);
   const wd = '日一二三四五六'[new Date(today + 'T12:00:00').getDay()];
-  const msg = app.UI.catPose === 'poke' ? MSGS[app.UI.catMsg % MSGS.length] : '';
+  // 剛完成事情：三種慶祝輪流；--t 讓重畫頁面時動畫接著播，不會從頭來
+  const joy = app.UI.catPose === 'happy' ? `a-${JOY[joyN % JOY.length]}` : '';
+  stopCat();
+  if (cat && !catMet) { catMet = true; setTimeout(() => playCat('pop'), 60); catLoop(4500); }
 
   return `<section class="dayline">
     <span class="hand day-md">${mm}/${dd}</span><span class="hand thin day-wd">週${wd}</span>
-    <span class="hand thin day-hi">${msg ? esc(msg) : name}</span>
-    ${cat ? `<button class="cat mini ${pose} ${app.UI.catPose === 'poke' ? 'poking' : ''} ${app.UI.catPose === 'happy' ? 'hop' : ''}" data-act="cat" aria-label="戳戳黑貓"><span class="cat-img" aria-hidden="true"></span></button>` : ''}
+    <span class="hand thin day-hi">${name}</span>
+    ${cat ? `<button class="cat mini ${pose} ${joy}" style="--t:${joy ? joyAt - Date.now() : 0}ms" data-pose="${pose}" data-act="cat" aria-label="戳戳黑貓"><span class="cat-img" aria-hidden="true"><i class="c-mid"></i><i class="c-foot"></i><i class="c-tail"></i><i class="c-head"><b></b></i></span></button>` : ''}
   </section>
 
   ${goalStrip(items)}
@@ -232,8 +274,10 @@ document.addEventListener('click', (e) => { if (lpFired && stampBtnOf(e.target))
 export const actions = {
   cat() {
     app.UI.catMsg = (app.UI.catMsg + 1) % MSGS.length;
-    flashPose('poke', 650);
-    app.render();
+    if (app.UI.catPose) return; // 正在慶祝
+    if (actNow === 'nap') { playCat('flip', '喵？！'); return; } // 睡覺被戳：嚇到跳起來
+    tapN += 1;
+    playCat(TAP_ACTS[tapN % TAP_ACTS.length], MSGS[app.UI.catMsg]);
   },
   /* 點空白印記：直接完成並蓋章 */
   'habit-stamp'(el) {
