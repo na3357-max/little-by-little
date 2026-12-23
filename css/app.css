@@ -947,6 +947,8 @@ nav { background: rgba(253, 248, 238, .95); }
 .write-big button .ic { width: 26px; height: 26px; stroke-width: 2; }
 .write-ok { min-height: 22px; margin: 8px 0 8px 20px; font-size: 14px; line-height: 22px; color: var(--sage-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notepad .swipe > .task.fresh { background: #FFF9E3; }
+/* 達標線：綠線以上做完就達標 */
+.cut-1 > .swipe:nth-child(1)::after, .cut-2 > .swipe:nth-child(2)::after, .cut-3 > .swipe:nth-child(3)::after, .cut-4 > .swipe:nth-child(4)::after, .cut-5 > .swipe:nth-child(5)::after, .cut-6 > .swipe:nth-child(6)::after, .cut-7 > .swipe:nth-child(7)::after, .cut-8 > .swipe:nth-child(8)::after, .cut-9 > .swipe:nth-child(9)::after, .cut-10 > .swipe:nth-child(10)::after { content: ''; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 3px; background: var(--sage); }
 
 /* 待辦池、月計畫、成長手帳：同樣的白色圓角卡片 */
 .pad-group > .rows { margin-top: 8px; border-radius: 24px; background: var(--surface); box-shadow: var(--lift); overflow: hidden; }
