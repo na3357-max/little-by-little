@@ -48,7 +48,7 @@ export function taskRow(t, opts = {}) {
   const label = multi ? `選取：${t.title}` : (done ? `取消完成：${t.title}` : `完成：${t.title}`);
   const onToday = t.scheduledDate === app.today;
   const todayBtn = opts.pool && !multi ? `<button class="today-tog ${onToday ? 'on' : ''}" data-act="pool-today" data-id="${t.id}" aria-pressed="${onToday}" aria-label="${onToday ? '已在今天，點一下退回池裡' : '加入今天'}：${esc(t.title)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${onToday ? '<path class="sunfill" d="M12 8.4c2-.1 3.6 1.5 3.6 3.5 0 2-1.6 3.6-3.6 3.6-2 .1-3.6-1.5-3.6-3.5-.1-2 1.5-3.6 3.6-3.6z"/>' : ''}<g filter="url(#pencil)"><use href="#i-sun"/></g></svg><span>${onToday ? '今天' : '＋今天'}</span></button>` : '';
-  return `<div class="task ${done ? 'done' : ''} ${multi ? 'multi' : ''} ${opts.pool ? 'pool-row' : ''} ${opts.pool && onToday ? 'is-today' : ''}">
+  return `<div class="task ${done ? 'done' : ''} ${multi ? 'multi' : ''} ${opts.pool ? 'pool-row' : ''} ${opts.pool && onToday ? 'is-today' : ''} ${opts.fresh ? 'fresh' : ''}">
     <button class="check ${multi ? 'plan' : ''}" data-act="${checkAct}" data-id="${t.id}" aria-label="${esc(label)}" aria-pressed="${checked}">${checked ? '✓' : ''}</button>
     <button class="text" data-act="task-edit" data-id="${t.id}"><strong>${t.importance === 'high' ? '<span class="imp" aria-label="重要">★</span>' : ''}${esc(t.title)}</strong>${meta.length ? `<span class="small">${meta.join(' · ')}</span>` : ''}</button>
     ${todayBtn}

@@ -20,9 +20,11 @@ function rowsHTML() {
   const U = app.UI; const today = app.today; const match = matcher();
   const open = app.S.tasks.filter((t) => t.status !== 'done' && t.status !== 'archived' && match(t));
   const row = (t) => U.poolMulti ? taskRow(t, { pool: true, showSched: true })
-    : `<div class="swipe" data-swipe="${t.id}"><div class="swipe-bg"><button class="swipe-del" data-act="pool-del" data-id="${t.id}" tabindex="-1" aria-label="刪除：${esc(t.title)}">${ICON.trash}<span>刪除</span></button></div>${taskRow(t, { pool: true, showSched: true, drag: true })}</div>`;
+    : `<div class="swipe" data-swipe="${t.id}"><div class="swipe-bg"><button class="swipe-del" data-act="pool-del" data-id="${t.id}" tabindex="-1" aria-label="刪除：${esc(t.title)}">${ICON.trash}<span>刪除</span></button></div>${taskRow(t, { pool: true, showSched: true, drag: true, fresh: (U.poolNew || [])[0] === t.id })}</div>`;
+  // 剛寫下的排在最上面，馬上看得到（拖曳過後就照拖好的順序）
+  const freshFirst = (list) => { const ids = U.poolNew || []; return ids.length ? [...ids.map((id) => list.find((t) => t.id === id)).filter(Boolean), ...list.filter((t) => !ids.includes(t.id))] : list; };
   const parts = GROUPS.filter(([k]) => U.poolFilter === 'all' || U.poolFilter === k).map(([k, name, hint, test]) => {
-    const list = poolOrder(open.filter((t) => test(t, today)), today);
+    const list = freshFirst(poolOrder(open.filter((t) => test(t, today)), today));
     if (!list.length && U.poolFilter === 'all') return '';
     // 一次看到太多會不知道從哪開始：「全部」裡還沒安排的先露出 5 件（搜尋、多選、單看這段時全部列出）
     const fold = k === 'inbox' && U.poolFilter === 'all' && !U.poolMulti && !U.poolSearch.trim() && list.length > FOLD;
@@ -51,8 +53,10 @@ export function render() {
   const overdue = open.filter((t) => taskFlags(t, today).overdue).length;
   const sel = U.poolSel.size;
 
-  return `<div class="pool-head"><h1 class="hand page-title">待辦池${helpTip('pool', '左邊方框＝做完了；右邊「＋今天」＝排進今天。往左滑露出刪除，按住 ≡ 可以調整順序。')}</h1></div>
-  <form class="write-line" data-form="pool-add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><use href="#i-plus"/></g></svg><input name="title" aria-label="新待辦" placeholder="寫下一件事…" autocomplete="off" enterkeyhint="done"><button type="submit" class="linkbtn strong">放進池裡</button></form>
+  const last = (U.poolNew || []).map((id) => S.tasks.find((t) => t.id === id)).find(Boolean);
+  return `<div class="pool-head"><h1 class="hand page-title">待辦池${helpTip('pool', '左邊圓圈＝做完了；右邊「＋今天」＝排進今天。往左滑露出刪除，按住 ≡ 可以調整順序。')}</h1></div>
+  <form class="write-big" data-form="pool-add"><input name="title" aria-label="新待辦" placeholder="想到什麼，先寫下來" autocomplete="off" enterkeyhint="done"><button type="submit" aria-label="放進待辦池"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g><use href="#i-plus"/></g></svg></button></form>
+  <p class="write-ok" role="status">${last ? `✓ 已放進「${esc(last.title)}」` : ''}</p>
   <div class="tabs-line" role="group" aria-label="篩選">${FILTERS.map(([k, v]) => `<button class="tabw ${U.poolFilter === k ? 'active' : ''}" data-act="pool-filter" data-v="${k}" aria-pressed="${U.poolFilter === k}">${v}<span class="cnt">${count(k)}</span></button>`).join('')}</div>
   <div class="pool-tools">${overdue ? `<span class="warn-note">有 ${overdue} 件逾期</span>` : '<span></span>'}<div class="head-right"><button class="iconbtn ${U.poolSearchOpen ? 'on' : ''}" data-act="pool-search-toggle" aria-label="搜尋" aria-pressed="${U.poolSearchOpen}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><use href="#i-search"/></g></svg></button><button class="linkbtn" data-act="pool-multi">${U.poolMulti ? '結束多選' : '多選'}</button></div></div>
   ${U.poolSearchOpen ? `<div class="searchbox"><input type="search" data-input="pool-search" value="${esc(U.poolSearch)}" placeholder="搜尋事情或分類" aria-label="搜尋待辦"></div>` : ''}
@@ -185,7 +189,7 @@ async function confirmDelete(id) {
 /* ---------- 拖曳排序：按住右側 ≡ 上下拖；放開就存（鍵盤：在 ≡ 上按上下鍵） ---------- */
 let dg = null; // { box, list, y0, id }
 const rowsBoxes = (list) => [...list.querySelectorAll(':scope > .swipe')];
-const saveOrder = (list) => reorderTasks(rowsBoxes(list).map((b) => b.dataset.swipe));
+const saveOrder = (list) => { app.UI.poolNew = []; reorderTasks(rowsBoxes(list).map((b) => b.dataset.swipe)); };
 
 document.addEventListener('pointerdown', (e) => {
   const h = e.target.closest && e.target.closest('.drag-handle');
@@ -246,7 +250,9 @@ export const forms = {
   'pool-add'(form) {
     const v = form.title.value.trim();
     if (!v) return;
-    addTask(v);
+    const t = addTask(v);
+    app.UI.poolNew = [t.id, ...(app.UI.poolNew || [])];
+    app.render();
     const n = document.querySelector('[data-form="pool-add"] input');
     if (n) n.focus();
   },
