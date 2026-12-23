@@ -928,11 +928,20 @@ nav { background: rgba(253, 248, 238, .95); }
 .card { margin-top: 10px; padding: 4px 16px; border-radius: 24px; background: var(--surface); box-shadow: var(--lift); }
 .card .task:last-child { border-bottom: 0; }
 .card .check { margin-left: -10px; }
-.card .min-line { margin: 4px 0; }
+/* 今天頁也能直接拖曳；達標線固定在第 N 件下面 */
+.sortrow { position: relative; border-bottom: 1px solid var(--line); }
+.sortrow:last-child { border-bottom: 0; }
+.sortrow > .task { border-bottom: 0; }
+.sortrow .drag-handle { margin-right: -10px; }
+.sortrow.dragging { z-index: 5; }
+.sortrow.dragging > .task { background: var(--surface); border-radius: 12px; box-shadow: 0 6px 18px rgba(47, 44, 40, .14); }
+.sortrow.dragging .drag-handle { color: var(--ink); cursor: grabbing; }
+.today-tasks.cut-1 > .sortrow:nth-child(1)::before, .today-tasks.cut-2 > .sortrow:nth-child(2)::before, .today-tasks.cut-3 > .sortrow:nth-child(3)::before, .today-tasks.cut-4 > .sortrow:nth-child(4)::before, .today-tasks.cut-5 > .sortrow:nth-child(5)::before, .today-tasks.cut-6 > .sortrow:nth-child(6)::before, .today-tasks.cut-7 > .sortrow:nth-child(7)::before, .today-tasks.cut-8 > .sortrow:nth-child(8)::before, .today-tasks.cut-9 > .sortrow:nth-child(9)::before, .today-tasks.cut-10 > .sortrow:nth-child(10)::before { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; border-radius: 3px; background: var(--sage); z-index: 1; }
+.today-tasks.cut-1 > .sortrow:nth-child(1)::after, .today-tasks.cut-2 > .sortrow:nth-child(2)::after, .today-tasks.cut-3 > .sortrow:nth-child(3)::after, .today-tasks.cut-4 > .sortrow:nth-child(4)::after, .today-tasks.cut-5 > .sortrow:nth-child(5)::after, .today-tasks.cut-6 > .sortrow:nth-child(6)::after, .today-tasks.cut-7 > .sortrow:nth-child(7)::after, .today-tasks.cut-8 > .sortrow:nth-child(8)::after, .today-tasks.cut-9 > .sortrow:nth-child(9)::after, .today-tasks.cut-10 > .sortrow:nth-child(10)::after { content: '做到這裡就達標'; position: absolute; right: 30px; bottom: -10px; padding: 0 8px; background: var(--surface); color: var(--sage-ink); font-size: 12px; font-weight: 500; line-height: 18px; z-index: 2; pointer-events: none; }
 .card .empty { padding: 18px 0; text-align: center; }
 .daymin-n { font-size: 14px; }
 .daymin-n.reached { color: var(--sage-ink); }
-.daymin { min-height: 52px; font-size: 14px; border-top: 1px solid var(--line); }
+.daymin { min-height: 52px; font-size: 14px; border-bottom: 1px solid var(--line); }
 .daymin select { min-height: 40px; background-color: transparent; padding: 0 22px 0 4px; background-position: right 4px center; }
 .daymin .pick-pool { background: var(--tint); }
 .stampcard { background: var(--peach); border: 0; border-radius: 24px; box-shadow: none; }
