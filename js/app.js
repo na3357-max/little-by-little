@@ -56,7 +56,7 @@ function renderSheet() {
   const focusSel = wasOpen && ae && $sheet.contains(ae) ? (ae.dataset.bind ? `[data-bind="${ae.dataset.bind}"]` : ae.dataset.bindArgs ? `[data-bind-args="${ae.dataset.bindArgs}"]` : null) : null;
   if (!wasOpen && $sheet.hidden) app._sheetReturn = document.activeElement;
   const dismissable = def.dismissable !== false;
-  $sheet.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  $sheet.innerHTML = `<div class="panel${wasOpen ? ' settled' : ''}" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
     <div class="panel-head"><h2 id="sheet-title" tabindex="-1">${esc(def.title(sh.args))}</h2>${dismissable ? `<button class="iconbtn" data-act="sheet-close" aria-label="關閉">${ICON.close}</button>` : ''}</div>
     <div class="panel-body">${def.body(sh.args)}</div></div>`;
   $sheet.dataset.name = sh.name; $sheet.dataset.key = String(sh.args.id || '');

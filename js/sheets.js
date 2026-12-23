@@ -599,27 +599,23 @@ export const SHEETS = {
     },
   },
 
-  /* 使用教學：4 張，可以跳過；設定裡可以再看 */
+  /* 使用教學：一步一張，可以跳過、可以往回；設定裡可以再看 */
   tour: {
     title: () => '怎麼用',
     init(args) { args.i = 0; },
     body() {
-      const steps = [
-        ['今天', '打開就是今天要做的事。勾方框＝完成；做完的會收到下面。'],
-        ['蓋章', '點空白印記＝完成並蓋章。點已蓋的章可以改成最低版本、休息或復原；按住空白印記也能直接選。'],
-        ['待辦池', '新的事情都寫在待辦池。按右邊「＋今天」排進今天；往左滑可以刪除。'],
-        ['月計畫', '每月 1～2 個小目標，底下接幾個小習慣。紀錄都會留在成長手帳。'],
-      ];
-      const i = A().i; const [h, p] = steps[i];
-      return `<div class="tour"><span class="tour-n">${i + 1}／${steps.length}</span><h3 class="hand">${h}</h3><p>${p}</p></div>
-      <div class="row-btns two"><button class="btn secondary" data-act="tour-skip">${i === steps.length - 1 ? '關閉' : '跳過'}</button><button class="btn" data-act="tour-next">${i === steps.length - 1 ? '開始' : '下一張'}</button></div>`;
+      const i = A().i; const [h, lead, points, pose] = TOUR[i]; const end = i === TOUR.length - 1;
+      return `<div class="tour"><span class="cat small ${pose}" aria-hidden="true"><span class="cat-img"></span></span>
+        <span class="tour-n">${i + 1}／${TOUR.length}</span><h3>${h}</h3><p>${lead}</p>
+        <ul class="tour-list">${points.map((x) => `<li>${x}</li>`).join('')}</ul></div>
+      <div class="row-btns two">${i ? '<button class="btn secondary" data-act="tour-back">上一張</button>' : '<button class="btn secondary" data-act="tour-skip">跳過</button>'}<button class="btn" data-act="tour-next">${end ? '開始使用' : '下一張'}</button></div>`;
     },
     actions: {
-      'tour-next'() { const a = A(); if (a.i >= 3) { closeSheet(); return; } a.i++; rerender(); },
+      'tour-next'() { const a = A(); if (a.i >= TOUR.length - 1) { closeSheet(); return; } a.i++; rerender(); },
+      'tour-back'() { const a = A(); if (a.i > 0) a.i--; rerender(); },
       'tour-skip'() { closeSheet(); },
     },
   },
-
   /* 蓋章狀態選單：完整完成／最低版本（有設定才出現）／休息／復原 */
   stampMenu: {
     title: () => '這個章',
@@ -892,3 +888,13 @@ export const commonActions = {
   },
   'backup-now'() { exportNow(); },
 };
+
+/** 使用教學內容：[標題, 一句話, 重點, 黑貓姿勢]。改了操作方式時記得一起改 */
+const TOUR = [
+  ['先寫下來', '想到什麼，都先丟進「待辦池」。', ['在最上面的框打字，按「＋」', '按住右邊 <b>≡</b> 上下拖，排優先順序', '往左滑可以刪除'], 'idle'],
+  ['挑今天要做的', '不用全部做，挑幾件就好。', ['在待辦池的事情右邊按「<b>＋今天</b>」', '它就會出現在「今天」頁'], 'lean'],
+  ['做到就達標', '在「今天」頁，最重要的放最上面。', ['「<b>每天至少</b>」選很累也做得到的件數', '按住 <b>≡</b> 拖曳，決定先做哪件', '做完點左邊圓圈；綠線以上做完就達標', '沒做完不算失敗，明天再繼續'], 'happy'],
+  ['養成小習慣', '在「月計畫」設一個本月目標。', ['到「我的習慣」按「<b>＋新增</b>」', '動作越小越好，例如睡前看 10 分鐘書'], 'read'],
+  ['每天蓋個章', '習慣會出現在「今天」頁下面。', ['做到了，點空白圓圈蓋章', '想休息，按住圓圈不放，選「休息」', '蓋過的章都留在「成長手帳」'], 'poke'],
+  ['今天先做三步', '其他的慢慢來就好。', ['寫下 3 件事', '挑 1～2 件到今天', '做完，點圓圈打勾'], 'sleep'],
+];
