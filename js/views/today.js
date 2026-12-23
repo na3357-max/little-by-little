@@ -1,6 +1,6 @@
 import { app, commit, openSheet, habitItemsFor, setHabitLog, toggleTaskDone, scheduleTasks, activeGoals, monthNow } from '../core.js';
 import { goalProgress, howText } from './plan.js';
-import { esc, toast, helpTip, ICON } from '../ui.js';
+import { esc, toast, helpTip, ICON, hapOverlay } from '../ui.js';
 import { relLabel, diffDays } from '../date.js';
 import { taskFlags, poolOrder, doneOn, splitDaily } from '../logic.js';
 
@@ -123,7 +123,7 @@ function goalStrip(items) {
     const did = mine.some((it) => ['full', 'minimum'].includes(habitState(it)));
     const linked = app.S.habits.some((h) => h.goalId === g.id && h.status !== 'archived');
     const step = !linked ? `<span class="gs-step">還沒有要做的小習慣</span><button class="gs-do" data-act="goal-habit" data-id="${g.id}">加一個</button>`
-      : next ? `<span class="gs-step"><small>今天</small>${esc(howText(next.version))}</span><button class="gs-do" data-act="habit-stamp" data-id="${next.habit.id}" aria-label="完成並蓋章：${esc(next.version.title || next.habit.title)}">做到了</button>`
+      : next ? `<span class="gs-step"><small>今天</small>${esc(howText(next.version))}</span><span class="hap-wrap"><button class="gs-do" data-act="habit-stamp" data-id="${next.habit.id}" aria-label="完成並蓋章：${esc(next.version.title || next.habit.title)}">做到了</button>${hapOverlay()}</span>`
       : `<span class="gs-step">${did ? '✓ 今天做到了' : mine.length ? '今天先休息，明天再繼續' : '今天沒有排定，照自己的步調就好'}</span>`;
     return `<div class="gs">
       <button class="gs-top" data-act="goto" data-tab="plan" aria-label="本月目標：${esc(g.title)}，${n}／${total} 天，去月計畫看"><strong>${esc(g.title)}</strong><span class="gs-n">${hit ? '✓ ' : ''}${n}／${total} 天</span></button>
@@ -176,7 +176,7 @@ function stampSlot(it) {
   const open = st === 'none';
   const label = open ? `完成並蓋章：${name}（按住可以選其他狀態）` : `${name}：${sub[0]}，點一下修改`;
   return `<div class="slot ${fx ? 'fx' : ''}">
-    <button class="stamp-btn" data-act="${open ? 'habit-stamp' : 'habit-menu'}" data-id="${h.id}" aria-label="${esc(label)}">${mark}${fx ? STAMPER : ''}</button>
+    <span class="hap-wrap"><button class="stamp-btn" data-act="${open ? 'habit-stamp' : 'habit-menu'}" data-id="${h.id}" aria-label="${esc(label)}">${mark}${fx ? STAMPER : ''}</button>${open ? hapOverlay() : ''}</span>
     <span class="slot-name">${esc(name)}</span>
     ${sub ? `<span class="slot-sub hand ${sub[1]}">${sub[0]}</span>` : ''}
   </div>`;
@@ -212,11 +212,13 @@ function stampFx(id) {
 }
 app.stampFx = (id) => { stampFx(id); flashPose('happy', 1100); };
 
+/* iPhone 上手指點到的是疊在上面的透明開關，換算回底下的印記 */
+const stampBtnOf = (el) => { if (!el || !el.closest) return null; const b = el.classList.contains('hap') ? el.previousElementSibling : el; return b.closest('.stamp-btn'); };
 /* 按住空白印記約半秒＝打開狀態選單（不用先蓋完整） */
 let lp = null; let lpFired = false;
 document.addEventListener('pointerdown', (e) => {
-  const b = e.target.closest && e.target.closest('.stamp-btn[data-act="habit-stamp"]');
-  if (!b || e.button !== 0) return;
+  const b = stampBtnOf(e.target);
+  if (!b || b.dataset.act !== 'habit-stamp' || e.button !== 0) return;
   lpFired = false;
   lp = { id: b.dataset.id, x: e.clientX, y: e.clientY, t: setTimeout(() => { lpFired = true; lp = null; try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) { /* ignore */ } openSheet('stampMenu', { habitId: b.dataset.id }); }, 480) };
 });
@@ -224,8 +226,8 @@ const cancelLp = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
 document.addEventListener('pointermove', (e) => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) cancelLp(); });
 document.addEventListener('pointerup', cancelLp);
 document.addEventListener('pointercancel', cancelLp);
-document.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.stamp-btn')) e.preventDefault(); });
-document.addEventListener('click', (e) => { if (lpFired && e.target.closest && e.target.closest('.stamp-btn')) { e.stopPropagation(); e.preventDefault(); lpFired = false; } }, true);
+document.addEventListener('contextmenu', (e) => { if (stampBtnOf(e.target)) e.preventDefault(); });
+document.addEventListener('click', (e) => { if (lpFired && stampBtnOf(e.target)) { e.stopPropagation(); e.preventDefault(); lpFired = false; } }, true);
 
 export const actions = {
   cat() {

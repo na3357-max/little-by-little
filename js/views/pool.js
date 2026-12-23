@@ -1,5 +1,5 @@
 import { app, commit, openSheet, addTask, scheduleTasks, archiveTasks, restoreTask, toggleTaskDone, deleteTasks, reorderTasks } from '../core.js';
-import { esc, ICON, toast, askConfirm, helpTip } from '../ui.js';
+import { esc, ICON, toast, askConfirm, helpTip, buzz } from '../ui.js';
 import { taskFlags, poolOrder, doneOn } from '../logic.js';
 import { taskRow } from './today.js';
 
@@ -192,7 +192,6 @@ const rowsBoxes = (list) => [...list.querySelectorAll(':scope > [data-sort]')];
 const saveOrder = (list) => { app.UI.poolNew = []; reorderTasks(rowsBoxes(list).map((b) => b.dataset.sort)); };
 
 const still = () => reduced() || document.body.classList.contains('reduce-motion');
-const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) { /* 不支援就算了 */ } };
 const SPRING = 'cubic-bezier(.2, 1.35, .4, 1)';
 /** 從目前的位移滑回定位 */
 function glide(el, from, ms, easing) {
