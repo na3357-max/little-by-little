@@ -203,6 +203,21 @@ export function poolOrder(list, today) {
   return [...urg.filter((t) => !Number.isFinite(t.order)), ...urg.filter((t) => Number.isFinite(t.order)).sort((a, b) => a.order - b.order)];
 }
 
+/** 這件待辦是不是「今天」做完的（沒有完成日的舊資料，看排定日） */
+export function doneOn(t, today) {
+  return t.status === 'done' && (t.completedDate || t.scheduledDate) === today;
+}
+
+/**
+ * 每日最低件數：把今天還沒做的分成「先做這些」與「有餘力再做」。
+ * open 要先排好順序；min 為 0 表示不設定，全部留在 focus。
+ */
+export function splitDaily(open, doneCount, min) {
+  if (!(min > 0)) return { focus: [...open], extra: [], reached: false };
+  const left = Math.max(0, min - doneCount);
+  return { focus: open.slice(0, left), extra: open.slice(left), reached: left === 0 };
+}
+
 /** 今日推薦：一件重要的事＋最多兩件「有餘力」（疲累時不推額外） */
 export function suggestTasks(tasks, today, energy, remaining) {
   const pool = tasks.filter((t) => {

@@ -20,6 +20,7 @@ export function defaultSettings() {
     timezone: DEFAULT_TZ, nickname: '',
     weekdayMinutes: 60, weekendMinutes: 120, bufferRatio: 0.2,
     reduceMotion: false, catEnabled: true, dayStartHour: 4,
+    dailyMin: 2, // 每天至少完成幾件待辦（0＝不設定）
     categories: ['未分類', '正職', '商案', '拍攝', '社群', '生活'],
   };
 }
