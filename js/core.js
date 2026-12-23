@@ -2,7 +2,7 @@
 import { lifeDayKey, monthOf, addDays, isWeekend } from './date.js';
 import { saveState, nowISO, uid } from './store.js';
 import { toast } from './ui.js';
-import { habitEntry, indexLogs, logKey, availableFor, capacityOf, weekExecCount, poolOrder } from './logic.js';
+import { habitEntry, indexLogs, logKey, availableFor, capacityOf, weekExecCount, poolOrder, todayLast } from './logic.js';
 
 export const app = {
   S: null,
@@ -161,6 +161,7 @@ export function addTask(title, extra = {}) {
     const t = touch({ id: uid('t_'), title: title.trim(), category: '未分類', estimateMinutes: null, dueDate: null, scheduledDate: null, importance: 'normal', status: 'inbox', completedAt: null, ...extra });
     if (t.scheduledDate) t.status = 'scheduled';
     S.tasks.unshift(t);
+    if (t.scheduledDate === app.today) putLast(S, [t.id]);
     return t;
   });
 }
@@ -168,18 +169,29 @@ export function updateTask(id, patch) {
   commit((S) => {
     const t = S.tasks.find((x) => x.id === id);
     if (!t) return;
+    const joins = patch.scheduledDate === app.today && t.scheduledDate !== app.today;
     Object.assign(t, patch);
     if (t.status !== 'done' && t.status !== 'archived') t.status = t.scheduledDate ? 'scheduled' : 'inbox';
     touch(t);
+    if (joins) putLast(S, [id]);
   });
 }
-export function scheduleTasks(ids, date) {
+/** 把剛選進今天的事接到今天最後面 */
+function putLast(S, ids) {
+  if (!ids.length) return;
+  const open = S.tasks.filter((t) => t.status !== 'done' && t.status !== 'archived');
+  todayLast(open, app.today, ids).forEach((t, i) => { if (t.order !== i) { t.order = i; touch(t); } });
+}
+export function scheduleTasks(ids, date, { keepOrder = false } = {}) {
   commit((S) => {
+    const added = [];
     for (const id of ids) {
       const t = S.tasks.find((x) => x.id === id);
       if (!t || t.status === 'done' || t.status === 'archived') continue;
+      if (date === app.today && t.scheduledDate !== date) added.push(id);
       t.scheduledDate = date || null; t.status = date ? 'scheduled' : 'inbox'; touch(t);
     }
+    if (!keepOrder) putLast(S, added);
   });
 }
 export function toggleTaskDone(id) {

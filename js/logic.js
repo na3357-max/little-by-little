@@ -203,6 +203,15 @@ export function poolOrder(list, today) {
   return [...urg.filter((t) => !Number.isFinite(t.order)), ...urg.filter((t) => Number.isFinite(t.order)).sort((a, b) => a.order - b.order)];
 }
 
+/** 剛選進今天的事排在今天其他事的後面，不擠掉原本決定先做的；其他事的位置不變 */
+export function todayLast(open, today, ids) {
+  const all = poolOrder(open, today); const add = new Set(ids);
+  const inDay = all.filter((t) => t.scheduledDate === today);
+  const next = [...inDay.filter((t) => !add.has(t.id)), ...inDay.filter((t) => add.has(t.id))];
+  let k = 0;
+  return all.map((t) => (t.scheduledDate === today ? next[k++] : t));
+}
+
 /** 這件待辦是不是「今天」做完的（沒有完成日的舊資料，看排定日） */
 export function doneOn(t, today) {
   return t.status === 'done' && (t.completedDate || t.scheduledDate) === today;
