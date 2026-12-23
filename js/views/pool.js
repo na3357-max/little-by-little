@@ -20,7 +20,7 @@ function rowsHTML() {
   const U = app.UI; const today = app.today; const match = matcher();
   const open = app.S.tasks.filter((t) => t.status !== 'done' && t.status !== 'archived' && match(t));
   const row = (t) => U.poolMulti ? taskRow(t, { pool: true, showSched: true })
-    : `<div class="swipe" data-swipe="${t.id}"><div class="swipe-bg"><button class="swipe-del" data-act="pool-del" data-id="${t.id}" tabindex="-1" aria-label="刪除：${esc(t.title)}">${ICON.trash}<span>刪除</span></button></div>${taskRow(t, { pool: true, showSched: true, drag: true, fresh: (U.poolNew || [])[0] === t.id })}</div>`;
+    : `<div class="swipe" data-swipe="${t.id}" data-sort="${t.id}"><div class="swipe-bg"><button class="swipe-del" data-act="pool-del" data-id="${t.id}" tabindex="-1" aria-label="刪除：${esc(t.title)}">${ICON.trash}<span>刪除</span></button></div>${taskRow(t, { pool: true, showSched: true, drag: true, fresh: (U.poolNew || [])[0] === t.id })}</div>`;
   // 剛寫下的排在最上面，馬上看得到（拖曳過後就照拖好的順序）
   const freshFirst = (list) => { const ids = U.poolNew || []; return ids.length ? [...ids.map((id) => list.find((t) => t.id === id)).filter(Boolean), ...list.filter((t) => !ids.includes(t.id))] : list; };
   const parts = GROUPS.filter(([k]) => U.poolFilter === 'all' || U.poolFilter === k).map(([k, name, hint, test]) => {
@@ -190,15 +190,15 @@ async function confirmDelete(id) {
   toast('已刪除');
 }
 
-/* ---------- 拖曳排序：按住右側 ≡ 上下拖；放開就存（鍵盤：在 ≡ 上按上下鍵） ---------- */
+/* ---------- 拖曳排序（待辦池和今天頁共用，每列帶 data-sort）：按住右側 ≡ 上下拖；放開就存（鍵盤：在 ≡ 上按上下鍵） ---------- */
 let dg = null; // { box, list, y0, id }
-const rowsBoxes = (list) => [...list.querySelectorAll(':scope > .swipe')];
-const saveOrder = (list) => { app.UI.poolNew = []; reorderTasks(rowsBoxes(list).map((b) => b.dataset.swipe)); };
+const rowsBoxes = (list) => [...list.querySelectorAll(':scope > [data-sort]')];
+const saveOrder = (list) => { app.UI.poolNew = []; reorderTasks(rowsBoxes(list).map((b) => b.dataset.sort)); };
 
 document.addEventListener('pointerdown', (e) => {
   const h = e.target.closest && e.target.closest('.drag-handle');
   if (!h || e.button !== 0) return;
-  const box = h.closest('.swipe'); if (!box) return;
+  const box = h.closest('[data-sort]'); if (!box) return;
   e.preventDefault();
   dg = { box, list: box.parentElement, y0: e.clientY, id: e.pointerId, moved: false };
   box.classList.add('dragging');
@@ -215,8 +215,8 @@ document.addEventListener('pointermove', (e) => {
   for (let guard = 0; guard < 50; guard++) {
     const dy0 = e.clientY - dg.y0;
     const next = dg.box.nextElementSibling, prev = dg.box.previousElementSibling;
-    if (next && next.classList.contains('swipe') && dy0 > next.offsetHeight / 2) { dg.list.insertBefore(next, dg.box); dg.y0 += next.offsetHeight; dg.moved = true; }
-    else if (prev && prev.classList.contains('swipe') && dy0 < -prev.offsetHeight / 2) { dg.list.insertBefore(dg.box, prev); dg.y0 -= prev.offsetHeight; dg.moved = true; }
+    if (next && next.dataset.sort && dy0 > next.offsetHeight / 2) { dg.list.insertBefore(next, dg.box); dg.y0 += next.offsetHeight; dg.moved = true; }
+    else if (prev && prev.dataset.sort && dy0 < -prev.offsetHeight / 2) { dg.list.insertBefore(dg.box, prev); dg.y0 -= prev.offsetHeight; dg.moved = true; }
     else break;
   }
   const dy = e.clientY - dg.y0;
@@ -234,11 +234,11 @@ document.addEventListener('keydown', (e) => {
   const h = e.target.closest && e.target.closest('.drag-handle');
   if (!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
   e.preventDefault();
-  const box = h.closest('.swipe'), list = box.parentElement;
+  const box = h.closest('[data-sort]'), list = box.parentElement;
   const sib = e.key === 'ArrowUp' ? box.previousElementSibling : box.nextElementSibling;
-  if (!sib || !sib.classList.contains('swipe')) return;
+  if (!sib || !sib.dataset.sort) return;
   e.key === 'ArrowUp' ? list.insertBefore(box, sib) : list.insertBefore(sib, box);
-  const id = box.dataset.swipe; saveOrder(list);
+  const id = box.dataset.sort; saveOrder(list);
   const again = document.querySelector(`.drag-handle[data-drag="${id}"]`); if (again) again.focus();
 });
 

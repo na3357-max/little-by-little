@@ -97,9 +97,9 @@ export function render() {
   ${goalStrip(items)}
 
   <div class="section-head"><h2>今日待辦${openTasks.length ? `<span class="pad-n">${openTasks.length}</span>` : ''}</h2>${min > 0 ? `<span class="daymin-n ${reached ? 'reached' : ''}" role="status">${reached ? '✓ 今天達標了' : `做了 ${doneTasks.length}／${min}`}</span>` : ''}</div>
-  <section class="card"><div class="rows today-tasks">${openTasks.length ? focus.map((t) => taskRow(t, { brief: true })).join('') + (extra.length && !reached ? '<p class="min-line"><span>做到這裡就達標</span></p>' : '') + extra.map((t) => taskRow(t, { brief: true })).join('')
-    : `<p class="empty">${doneTasks.length ? '今天的待辦都做完了。' : '今天還沒有待辦。'}</p>`}</div>
-  ${dailyMinLine(min)}</section>
+  <section class="card">${dailyMinLine(min)}
+  <div class="rows today-tasks${extra.length && !reached ? ` cut-${focus.length}` : ''}">${openTasks.length ? openTasks.map((t) => `<div class="sortrow" data-sort="${t.id}">${taskRow(t, { brief: true, drag: openTasks.length > 1 })}</div>`).join('')
+    : `<p class="empty">${doneTasks.length ? '今天的待辦都做完了。' : '今天還沒有待辦。'}</p>`}</div></section>
   ${canReturn ? '<p class="oneline">剩下的今天不做也可以。<button class="linkbtn strong" data-act="extra-return">放回待辦池</button></p>' : ''}
   ${doneTasks.length ? `<button class="disclosure small-dis" data-act="done-toggle" aria-expanded="${!!app.UI.doneOpen}">已完成 ${doneTasks.length} 件</button>
     ${app.UI.doneOpen ? `<div class="rows done-rows">${doneTasks.map((t) => taskRow(t)).join('')}</div>` : ''}` : ''}
