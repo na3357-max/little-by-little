@@ -775,6 +775,19 @@ svg.ic { stroke-width: 1.7; }
 .pick-pool { border: 0; background: var(--soft); color: var(--ink); border-radius: 999px; min-height: 36px; padding: 0 14px; font-size: 14px; font-weight: 500; white-space: nowrap; position: relative; }
 .pick-pool::after { content: ''; position: absolute; inset: -4px 0; }
 .today-tasks { margin-top: 0; }
+/* 今天頁最上面的本月目標 */
+.goalstrip { margin-top: 16px; padding: 8px 16px; border-radius: 20px; background: var(--accent); color: var(--ink); }
+.gs { padding: 6px 0; }
+.gs + .gs { margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(45, 44, 41, .16); }
+.gs-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.gs-top strong { min-width: 0; font-size: 17px; font-weight: 700; line-height: 1.35; }
+.gs-n { flex: none; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.gs-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 6px; }
+.gs-step { min-width: 0; font-size: 15px; line-height: 1.4; }
+.gs-step small { margin-right: 8px; font-size: 13px; color: #5E5426; }
+.gs-do { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 500 15px/1 var(--sans); }
+.goal-none { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; width: 100%; min-height: 52px; margin-top: 16px; padding: 10px 16px; border: 0; border-radius: 16px; background: var(--tint); color: var(--ink); font-size: 15px; text-align: left; }
+.goal-none b { font-weight: 700; }
 /* 每日最低件數 */
 .daymin { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 15px; color: var(--muted); }
 .daymin label { display: inline-flex; align-items: center; gap: 8px; }
