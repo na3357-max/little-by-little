@@ -5,7 +5,7 @@ import {
   newHabitCount, acceptDraft, monthNow, getLog,
 } from './core.js';
 import { hasMinimum, stampMark } from './views/today.js';
-import { esc, toast, askConfirm, downloadFile, copyText, sticker, ARROW } from './ui.js';
+import { esc, toast, askConfirm, downloadFile, copyText, sticker, ARROW, ICON } from './ui.js';
 import { addDays, labelLong, labelMD, relLabel, addMonths, labelMonth, labelMonthShort, weekdayISO, isKey, WD, monthOf } from './date.js';
 import { taskFlags, todayLoad, scheduleText, habitEntry, habitVersionAt, ENERGY } from './logic.js';
 import { parseJSONText, validatePlan, planHash, buildPlanPrompt, validateBackup, mergeData, COLLECTIONS, COLLECTION_LABEL, MAX_GOALS, MAX_NEW_HABITS } from './importer.js';
@@ -604,10 +604,8 @@ export const SHEETS = {
     title: () => '怎麼用',
     init(args) { args.i = 0; },
     body() {
-      const i = A().i; const [h, lead, points, pose] = TOUR[i]; const end = i === TOUR.length - 1;
-      return `<div class="tour"><span class="cat small ${pose}" aria-hidden="true"><span class="cat-img"></span></span>
-        <span class="tour-n">${i + 1}／${TOUR.length}</span><h3>${h}</h3><p>${lead}</p>
-        <ul class="tour-list">${points.map((x) => `<li>${x}</li>`).join('')}</ul></div>
+      const i = A().i; const [h, scene] = TOUR[i]; const end = i === TOUR.length - 1;
+      return `<div class="tour"><span class="tour-n">${i + 1}／${TOUR.length}</span><h3>${h}</h3><div class="ts">${scene()}</div></div>
       <div class="row-btns two">${i ? '<button class="btn secondary" data-act="tour-back">上一張</button>' : '<button class="btn secondary" data-act="tour-skip">跳過</button>'}<button class="btn" data-act="tour-next">${end ? '開始使用' : '下一張'}</button></div>`;
     },
     actions: {
@@ -889,12 +887,27 @@ export const commonActions = {
   'backup-now'() { exportNow(); },
 };
 
-/** 使用教學內容：[標題, 一句話, 重點, 黑貓姿勢]。改了操作方式時記得一起改 */
+/* ---------- 使用教學的示意圖 ----------
+   用真的畫面元件縮小畫成，手指圖示標出要按哪裡。改了操作方式時記得一起改 */
+const tHand = (cls) => `<svg class="ts-hand ${cls}" viewBox="0 0 24 24"><path d="M9 11.5V4.6a1.6 1.6 0 0 1 3.2 0v5.9l4.7 1a2.3 2.3 0 0 1 1.8 2.6l-.7 4.4a3.2 3.2 0 0 1-3.1 2.7h-3a3.4 3.4 0 0 1-2.6-1.2l-4.4-5.2a1.5 1.5 0 0 1 2.1-2.1z"/></svg>`;
+const tRow = (name, right = '', done = false, inner = '') => `<div class="ts-row ${done ? 'done' : ''}"><i class="ts-c">${done ? '✓' : ''}</i><span>${name}</span>${right}${inner}</div>`;
+const tRing = (inner = '') => `<span class="ts-ring"><svg viewBox="0 0 80 80"><use href="#dash"/></svg>${inner}</span>`;
+const tGrip = `<b class="ts-grip">${ICON.grip}</b>`;
+const tSun = '<b class="ts-sun"><svg class="ic" viewBox="0 0 24 24"><use href="#i-sun"/></svg>＋今天</b>';
+const tFig = (pic, cap) => `<figure class="ts-fig"><div aria-hidden="true">${pic}</div><figcaption>${cap}</figcaption></figure>`;
 const TOUR = [
-  ['先寫下來', '想到什麼，都先丟進「待辦池」。', ['在最上面的框打字，按「＋」', '按住右邊 <b>≡</b> 上下拖，排優先順序', '往左滑可以刪除'], 'idle'],
-  ['挑今天要做的', '不用全部做，挑幾件就好。', ['在待辦池的事情右邊按「<b>＋今天</b>」', '它就會出現在「今天」頁'], 'lean'],
-  ['做到就達標', '在「今天」頁，最重要的放最上面。', ['「<b>每天至少</b>」選很累也做得到的件數', '按住 <b>≡</b> 拖曳，決定先做哪件', '做完點左邊圓圈；綠線以上做完就達標', '沒做完不算失敗，明天再繼續'], 'happy'],
-  ['養成小習慣', '在「月計畫」設一個本月目標。', ['到「我的習慣」按「<b>＋新增</b>」', '動作越小越好，例如睡前看 10 分鐘書'], 'read'],
-  ['每天蓋個章', '習慣會出現在「今天」頁下面。', ['做到了，點空白圓圈蓋章', '想休息，按住圓圈不放，選「休息」', '蓋過的章都留在「成長手帳」'], 'poke'],
-  ['今天先做三步', '其他的慢慢來就好。', ['寫下 3 件事', '挑 1～2 件到今天', '做完，點圓圈打勾'], 'sleep'],
+  ['想到什麼，先寫下來', () => tFig(`<div class="ts-write"><span>買牛奶</span><b>＋${tHand('tap')}</b></div>`, '打字，按「＋」')
+    + tFig(`<div class="ts-card">${tRow('買牛奶', tGrip, false, tHand('drag'))}</div>`, '按住 ≡ 上下拖，排順序')
+    + tFig(`<div class="ts-card ts-del"><em>刪除</em><div class="ts-slide">${tRow('買牛奶', '', false, tHand('still'))}</div></div>`, '往左滑，刪除')],
+  ['挑今天要做的', () => tFig(`<div class="ts-card">${tRow('買牛奶', tSun, false, tHand('tap sun'))}${tRow('洗衣服', tSun)}</div>`, '在待辦池按「＋今天」')
+    + '<span class="ts-arrow" aria-hidden="true">↓</span>'
+    + tFig(`<div class="ts-card"><div class="ts-title">今日待辦 <small>1</small></div>${tRow('買牛奶')}</div>`, '就會出現在「今天」頁')],
+  ['做到綠線，就達標', () => tFig(`<div class="ts-card"><div class="ts-title"><small>每天至少</small> 2 件 ⌄</div>${tRow('買牛奶', '', true)}${tRow('回訊息', '', false, tHand('tap circle'))}<div class="ts-line"><span>做到這裡就達標</span></div>${tRow('洗衣服')}</div>`, '做完，點圓圈')
+    + '<p class="ts-note">綠線下面的沒做完，也不算失敗。</p>'],
+  ['養成一個小習慣', () => tFig('<div class="ts-goal"><div><strong>養成閱讀習慣</strong><small>7／15 天</small></div><i><u></u></i></div>', '在「月計畫」設一個目標')
+    + '<span class="ts-arrow" aria-hidden="true">↓</span>'
+    + tFig(`<div class="ts-card"><div class="ts-title">我的習慣 <b class="ts-add">＋ 新增${tHand('tap')}</b></div><div class="ts-row"><span>睡前看 10 分鐘書</span></div></div>`, '加一個很小的動作')],
+  ['每天蓋個章', () => `<div class="ts-cols">${tFig(`<div class="ts-peach">${tRing(tHand('tap'))}<b>→</b>${stampMark('full', 46, -6)}</div>`, '點一下＝做到了')}${tFig(`<div class="ts-peach">${tRing(tHand('hold'))}<b>→</b>${stampMark('rest', 46, 4)}</div>`, '按住不放＝選休息')}</div>`
+    + tFig(`<div class="ts-card ts-week">${['一', '二', '三', '四', '五'].map((d, k) => `<span><small>${d}</small>${k === 2 ? stampMark('rest', 34, 3) : k === 4 ? '' : stampMark('full', 34, k * 5 - 6)}</span>`).join('')}</div>`, '蓋過的章，都在「成長手帳」')],
+  ['今天先做這三步', () => `<div class="ts-steps">${[['<svg class="ic" viewBox="0 0 24 24"><use href="#i-plus"/></svg>', '寫下 3 件事'], ['<svg class="ic" viewBox="0 0 24 24"><use href="#i-sun"/></svg>', '挑 1～2 件'], ['✓', '做完打勾']].map(([ic, c], k) => `<div><i class="s${k}" aria-hidden="true">${ic}</i><span>${c}</span></div>`).join('')}</div><span class="cat happy ts-cat" aria-hidden="true"><span class="cat-img"></span></span><p class="ts-note">其他的，慢慢來就好。</p>`],
 ];
