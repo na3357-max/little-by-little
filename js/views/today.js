@@ -1,4 +1,5 @@
-import { app, commit, openSheet, habitItemsFor, setHabitLog, toggleTaskDone, scheduleTasks } from '../core.js';
+import { app, commit, openSheet, habitItemsFor, setHabitLog, toggleTaskDone, scheduleTasks, activeGoals, monthNow } from '../core.js';
+import { goalProgress, howText } from './plan.js';
 import { esc, toast, helpTip, ICON } from '../ui.js';
 import { relLabel, diffDays } from '../date.js';
 import { taskFlags, poolOrder, doneOn, splitDaily } from '../logic.js';
@@ -95,6 +96,8 @@ export function render() {
     ${cat ? `<button class="cat mini ${pose} ${app.UI.catPose === 'poke' ? 'poking' : ''} ${app.UI.catPose === 'happy' ? 'hop' : ''}" data-act="cat" aria-label="戳戳黑貓"><span class="cat-img" aria-hidden="true"></span></button>` : ''}
   </section>
 
+  ${goalStrip(items)}
+
   <div class="section-head"><h2>今日待辦${helpTip('daymin', '件數設成「很累的那天也做得到」的數字。做到就算達標，多做的是加分，沒做的不算失敗。')}</h2><button class="pick-pool" data-act="goto" data-tab="pool">＋ 從待辦池挑</button></div>
   ${dailyMinLine(min, doneTasks.length, reached)}
   <div class="rows today-tasks">${openTasks.length ? focus.map((t) => taskRow(t)).join('')
@@ -110,6 +113,27 @@ export function render() {
   <div class="section-head habits-head"><h2>今天的小習慣${helpTip('stamp', '點空白印記＝完成並蓋章。點已蓋的章可以改成最低版本、休息或復原。按住空白印記不放，可以直接選最低版本或休息。')}</h2>${items.length ? `<span class="pad-n">蓋了 ${execHabits}／${items.length}</span>` : ''}</div>
   ${stampCard(items)}
   ${backupNudge()}`;
+}
+
+/** 本月目標提醒：放在最上面，直接寫今天該做的那一步；點目標去月計畫 */
+function goalStrip(items) {
+  const ym = monthNow(); const goals = activeGoals(ym);
+  if (!goals.length) return '<button class="goal-none" data-act="goto" data-tab="plan">這個月想慢慢改變什麼？<b>設定本月目標</b></button>';
+  return `<section class="goalstrip" aria-label="本月目標">${goals.map((g) => {
+    const { n, total, hit, percent } = goalProgress(g, ym);
+    const mine = items.filter((it) => it.habit.goalId === g.id);
+    const next = mine.find((it) => habitState(it) === 'none');
+    const did = mine.some((it) => ['full', 'minimum'].includes(habitState(it)));
+    const linked = app.S.habits.some((h) => h.goalId === g.id && h.status !== 'archived');
+    const step = !linked ? `<span class="gs-step">還沒有要做的小習慣</span><button class="gs-do" data-act="goal-habit" data-id="${g.id}">加一個</button>`
+      : next ? `<span class="gs-step"><small>今天</small>${esc(howText(next.version))}</span><button class="gs-do" data-act="habit-stamp" data-id="${next.habit.id}" aria-label="完成並蓋章：${esc(next.version.title || next.habit.title)}">做到了</button>`
+      : `<span class="gs-step">${did ? '✓ 今天做到了' : mine.length ? '今天先休息，明天再繼續' : '今天沒有排定，照自己的步調就好'}</span>`;
+    return `<div class="gs">
+      <button class="gs-top" data-act="goto" data-tab="plan" aria-label="本月目標：${esc(g.title)}，${n}／${total} 天，去月計畫看"><strong>${esc(g.title)}</strong><span class="gs-n">${hit ? '✓ ' : ''}${n}／${total} 天</span></button>
+      <span class="gc-bar" aria-hidden="true"><i style="width:${percent}%"></i></span>
+      <div class="gs-line">${step}</div>
+    </div>`;
+  }).join('')}</section>`;
 }
 
 /** 每日最低件數：可以直接改數字；做到就算今天達標，其他的都是多做的 */

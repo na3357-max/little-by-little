@@ -43,7 +43,17 @@ function monthDone(hs, ym) {
   return days.size;
 }
 
-const PLUS = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><use href="#i-plus"/></g></svg>';
+/** 目標進度（月計畫與今天頁共用）：分母用自己訂的天數（例：至少 15 天）；沒寫才用整個月 */
+export function goalProgress(g, ym) {
+  const [y, m] = ym.split('-').map(Number);
+  const len = new Date(y, m, 0).getDate();
+  const target = targetDays(g.outcome, len);
+  const n = monthDone(habitsOfGoal(g.id), ym);
+  const total = target || len;
+  return { n, total, hit: !!target && n >= target, percent: Math.min(100, Math.round(n / total * 100)) };
+}
+
+const PLUS ='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><use href="#i-plus"/></g></svg>';
 
 export function render() {
   const S = app.S; const U = app.UI; const ym = monthNow();
@@ -64,18 +74,13 @@ export function render() {
 
   const goalCard = (g, i) => {
     const hs = habitsOfGoal(g.id).filter((h) => h.status !== 'archived');
-    const n = monthDone(habitsOfGoal(g.id), ym);
-    // 分母用自己訂的天數（例：至少 15 天）；沒寫才用整個月
-    const len = new Date(Number(yy), Number(mm), 0).getDate();
-    const target = targetDays(g.outcome, len);
-    const total = target || len;
-    const hit = !!target && n >= target;
+    const { n, total, hit, percent } = goalProgress(g, ym);
     return `<article class="goalcard">
       <div class="gc-top"><span class="gc-no">${i + 1}</span><strong class="gc-title">${esc(g.title)}</strong><button class="iconbtn gc-more" data-act="goal-more" data-id="${g.id}" aria-label="更多：${esc(g.title)}">${ICON.more}</button></div>
       ${g.outcome ? `<p class="gc-line"><span class="gc-k">本月目標</span><span>${esc(g.outcome)}</span></p>` : ''}
       <div class="gc-line"><span class="gc-k">執行方式</span>${hs.length ? `<span class="gc-how">${hs.map((h) => `<button class="linkbtn" data-act="habit-edit" data-id="${h.id}">${esc(howText(h))}</button>`).join('')}</span>` : `<button class="linkbtn strong" data-act="goal-habit" data-id="${g.id}">＋ 加一個小習慣</button>`}</div>
       <div class="gc-progress"><p class="gc-prog"><span class="gc-k">${hit ? '✓ 達到目標了' : '已經做到'}</span><span class="gc-num"><b class="gc-n">${n}</b> 天<span class="gc-of">／${total} 天</span></span></p>
-        <span class="gc-bar" role="img" aria-label="本月累積 ${n} 天，共 ${total} 天"><i style="width:${Math.min(100, Math.round(n / total * 100))}%"></i></span></div>
+        <span class="gc-bar" role="img" aria-label="本月累積 ${n} 天，共 ${total} 天"><i style="width:${percent}%"></i></span></div>
     </article>`;
   };
 
