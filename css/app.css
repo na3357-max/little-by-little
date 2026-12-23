@@ -775,6 +775,20 @@ svg.ic { stroke-width: 1.7; }
 .pick-pool { border: 0; background: var(--soft); color: var(--ink); border-radius: 999px; min-height: 36px; padding: 0 14px; font-size: 14px; font-weight: 500; white-space: nowrap; position: relative; }
 .pick-pool::after { content: ''; position: absolute; inset: -4px 0; }
 .today-tasks { margin-top: 0; }
+/* 每日最低件數 */
+.daymin { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 15px; color: var(--muted); }
+.daymin label { display: inline-flex; align-items: center; gap: 8px; }
+.daymin select { -webkit-appearance: none; appearance: none; border: 0; border-radius: 999px; background: var(--tint) var(--caret) no-repeat right 12px center / 11px 7px; color: var(--ink); font: 500 16px/1 var(--sans); min-height: 44px; padding: 0 30px 0 14px; }
+.daymin-n { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.daymin.reached .daymin-n { color: var(--sage-ink); }
+.extra-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.extra-line .disclosure { flex: 1; width: auto; min-width: 0; min-height: 44px; text-align: left; }
+.extra-line .disclosure::after { content: ''; display: inline-block; width: 11px; height: 7px; margin-left: 8px; vertical-align: middle; background: var(--caret) no-repeat center / contain; opacity: .6; }
+.extra-line .disclosure[aria-expanded="true"]::after { transform: rotate(180deg); }
+.extra-line .warn { font-style: normal; }
+.extra-line .linkbtn { flex: none; white-space: nowrap; }
+.pad-enough { margin: 2px 0 4px; font-size: 14px; color: var(--sage-ink); }
+.extra-tasks .text strong { color: var(--muted); }
 .disclosure.small-dis { color: var(--muted); font-size: 14px; padding: 10px 0; }
 .done-rows .task { opacity: 1; }
 .oneline { font-size: 14px; }
