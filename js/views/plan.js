@@ -1,7 +1,7 @@
 import { app, commit, openSheet, activeGoals, habitsOfGoal, monthNow, touch } from '../core.js';
 import { esc, toast, ICON, helpTip } from '../ui.js';
 import { labelMonth, addMonths } from '../date.js';
-import { scheduleText } from '../logic.js';
+import { scheduleText, targetDays } from '../logic.js';
 import { uid } from '../store.js';
 import { MAX_GOALS } from '../importer.js';
 
@@ -65,12 +65,16 @@ export function render() {
   const goalCard = (g, i) => {
     const hs = habitsOfGoal(g.id).filter((h) => h.status !== 'archived');
     const n = monthDone(habitsOfGoal(g.id), ym);
-    const total = new Date(Number(yy), Number(mm), 0).getDate();
+    // 分母用自己訂的天數（例：至少 15 天）；沒寫才用整個月
+    const len = new Date(Number(yy), Number(mm), 0).getDate();
+    const target = targetDays(g.outcome, len);
+    const total = target || len;
+    const hit = !!target && n >= target;
     return `<article class="goalcard">
       <div class="gc-top"><span class="gc-no">${i + 1}</span><strong class="gc-title">${esc(g.title)}</strong><button class="iconbtn gc-more" data-act="goal-more" data-id="${g.id}" aria-label="更多：${esc(g.title)}">${ICON.more}</button></div>
       ${g.outcome ? `<p class="gc-line"><span class="gc-k">本月目標</span><span>${esc(g.outcome)}</span></p>` : ''}
       <div class="gc-line"><span class="gc-k">執行方式</span>${hs.length ? `<span class="gc-how">${hs.map((h) => `<button class="linkbtn" data-act="habit-edit" data-id="${h.id}">${esc(howText(h))}</button>`).join('')}</span>` : `<button class="linkbtn strong" data-act="goal-habit" data-id="${g.id}">＋ 加一個小習慣</button>`}</div>
-      <div class="gc-progress"><p class="gc-prog"><span class="gc-k">本月累積</span><span class="gc-num"><b class="gc-n">${n}</b> 天<span class="gc-of">／${total} 天</span></span></p>
+      <div class="gc-progress"><p class="gc-prog"><span class="gc-k">${hit ? '✓ 達到目標了' : '已經做到'}</span><span class="gc-num"><b class="gc-n">${n}</b> 天<span class="gc-of">／${total} 天</span></span></p>
         <span class="gc-bar" role="img" aria-label="本月累積 ${n} 天，共 ${total} 天"><i style="width:${Math.min(100, Math.round(n / total * 100))}%"></i></span></div>
     </article>`;
   };
@@ -91,7 +95,7 @@ export function render() {
     </div>` : ''}
   </section>
 
-  <div class="section-head"><h2>本月目標${helpTip('goal', '每月最多兩個目標。「本月累積」是連結習慣實際蓋章（完整或最低版本）的天數。編輯、結束或延續在右上角「⋯」。')}</h2></div>
+  <div class="section-head"><h2>本月目標${helpTip('goal', '每月最多兩個目標。「已經做到」是連結習慣實際蓋章（完整或最低版本）的天數。目標裡寫「至少 15 天」，進度就以 15 天計算；沒寫就用整個月。編輯、結束或延續在右上角「⋯」。')}</h2></div>
   <div class="goals">${goals.map(goalCard).join('')}</div>
   ${goals.length === 0 ? `<button class="goalslot" data-act="month-setup">${PLUS}<span class="hand">設定本月目標</span></button>
     ${prev.length ? '<button class="linkbtn" data-act="month-setup" data-continue="1">延續上個月的目標 →</button>' : ''}`

@@ -1,9 +1,10 @@
 import { app, commit, openSheet, addTask, scheduleTasks, archiveTasks, restoreTask, toggleTaskDone, deleteTasks, reorderTasks } from '../core.js';
 import { esc, ICON, toast, askConfirm, helpTip } from '../ui.js';
-import { taskFlags, poolOrder } from '../logic.js';
+import { taskFlags, poolOrder, doneOn } from '../logic.js';
 import { taskRow } from './today.js';
 
-const FILTERS = [['all', '全部'], ['today', '已選今天'], ['later', '已排日期'], ['inbox', '待安排']];
+const FOLD = 5;
+const FILTERS =[['all', '全部'], ['today', '已選今天'], ['later', '已排日期'], ['inbox', '待安排']];
 
 const matcher = () => { const q = app.UI.poolSearch.trim().toLowerCase(); return (t) => !q || t.title.toLowerCase().includes(q) || (t.category || '').toLowerCase().includes(q); };
 
@@ -23,9 +24,17 @@ function rowsHTML() {
   const parts = GROUPS.filter(([k]) => U.poolFilter === 'all' || U.poolFilter === k).map(([k, name, hint, test]) => {
     const list = poolOrder(open.filter((t) => test(t, today)), today);
     if (!list.length && U.poolFilter === 'all') return '';
+    // 一次看到太多會不知道從哪開始：「全部」裡還沒安排的先露出 5 件（搜尋、多選、單看這段時全部列出）
+    const fold = k === 'inbox' && U.poolFilter === 'all' && !U.poolMulti && !U.poolSearch.trim() && list.length > FOLD;
+    const shown = fold && !U.poolMore ? list.slice(0, FOLD) : list;
+    const min = app.S.settings.dailyMin;
+    const doneN = k === 'today' ? app.S.tasks.filter((t) => doneOn(t, today)).length : 0;
+    const enough = k === 'today' && min > 0 && list.length && list.length + doneN >= min;
     return `<section class="pad-group g-${k}">
       <h3 class="pad-h"><span class="hand">${name}</span><span class="pad-n">${list.length}</span></h3>
-      <div class="rows">${list.length ? list.map(row).join('') : '<p class="empty">這裡目前沒有事情。</p>'}</div>
+      ${enough ? `<p class="pad-enough">今天的 ${min} 件已經夠了，再加的算有餘力。</p>` : ''}
+      <div class="rows">${shown.length ? shown.map(row).join('') : '<p class="empty">這裡目前沒有事情。</p>'}</div>
+      ${fold ? `<button class="disclosure small-dis" data-act="pool-more" aria-expanded="${!!U.poolMore}">${U.poolMore ? '收起來' : `還有 ${list.length - FOLD} 件`}</button>` : ''}
       ${hint && list.length && !U.poolMulti ? `<p class="pad-hint">${hint}</p>` : ''}
     </section>`;
   }).join('');
@@ -81,6 +90,7 @@ export const actions = {
   'pool-del'(el) { confirmDelete(el.dataset.id); },
   'pool-sel'(el) { const s = app.UI.poolSel; s.has(el.dataset.id) ? s.delete(el.dataset.id) : s.add(el.dataset.id); app.render(); },
   'pool-multi'() { app.UI.poolMulti ? endMulti() : (app.UI.poolMulti = true); app.render(); },
+  'pool-more'() { app.UI.poolMore = !app.UI.poolMore; app.render(); },
   'pool-closed'() { app.UI.poolShowClosed = !app.UI.poolShowClosed; app.render(); },
   'pool-restore'(el) { restoreTask(el.dataset.id); },
   'multi-today'() { scheduleTasks([...app.UI.poolSel], app.today); toast(`${app.UI.poolSel.size} 件加入今天`); endMulti(); app.render(); },

@@ -101,13 +101,12 @@ export function render() {
   <div class="section-head"><h2>${U.reviewRange === 'week' ? '這週' : '這個月'}的小改變</h2><div class="seg"><button class="${U.reviewRange === 'week' ? 'active' : ''}" data-act="rec-range" data-v="week">週</button><button class="${U.reviewRange === 'month' ? 'active' : ''}" data-act="rec-range" data-v="month">月</button></div></div>
   ${st.due === 0 && st.executed === 0 ? '<p class="empty">尚無紀錄。</p>' : `
   <div class="stats">
-    <div><div class="stat">${st.full}<small> 次</small></div><p class="muted">完整完成</p></div>
-    <div><div class="stat">${st.minimum}<small> 次</small></div><p class="muted">最低版本</p></div>
+    <div><div class="stat">${st.executed}<small> 次</small></div><p class="muted">${st.minimum ? `有做到（${st.minimum} 次是最低版本，也算數）` : '有做到'}</p></div>
     ${S.settings.catEnabled ? '<div class="cat read small" aria-hidden="true"><span class="cat-img"></span></div>' : ''}
   </div>
-  <div class="rates"><span>完整率 <b>${pct(st.fullRate)}</b></span><span>有執行率 <b>${pct(st.execRate)}</b></span></div>
-  <button class="disclosure" data-act="rec-denom" aria-expanded="${U.showDenominator}">怎麼算的？</button>
+  <button class="disclosure" data-act="rec-denom" aria-expanded="${U.showDenominator}">看詳細數字</button>
   ${U.showDenominator ? `<div class="notice denom">
+    <div class="rates"><span>完整率 <b>${pct(st.fullRate)}</b></span><span>有執行率 <b>${pct(st.execRate)}</b></span></div>
     <p>${rangeLabel}已到期的排定次數 <b>${st.due}</b>（不含計畫休息 ${st.restPlanned} 次、今天還沒記錄的不算）</p>
     <ul><li>完整 ${st.full}</li><li>最低版本 ${st.minimum}</li><li>未完成 ${st.missed}</li><li>臨時休息 ${st.restUnplanned}（留在分母）</li><li>未記錄 ${st.unrecorded}</li>${st.short ? `<li>每週次數未達 ${st.short}</li>` : ''}${st.extra ? `<li>非排定日額外做了 ${st.extra}（不計入）</li>` : ''}</ul>
     <p>完整率＝完整÷排定；有執行率＝（完整＋最低）÷排定。最低版本不算成完整。</p></div>` : ''}`}

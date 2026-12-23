@@ -104,7 +104,7 @@ export function render() {
     ${app.UI.extraOpen ? `<div class="rows extra-tasks">${extra.map((t) => taskRow(t)).join('')}</div>` : ''}` : ''}
   ${doneTasks.length ? `<button class="disclosure small-dis" data-act="done-toggle" aria-expanded="${!!app.UI.doneOpen}">已完成 ${doneTasks.length} 件</button>
     ${app.UI.doneOpen ? `<div class="rows done-rows">${doneTasks.map((t) => taskRow(t)).join('')}</div>` : ''}` : ''}
-  ${stale.length ? `<p class="oneline">之前排了沒做完的有 ${stale.length} 件 <button class="linkbtn" data-act="stale-review">看看</button></p>` : ''}
+  ${stale.length ? `<p class="oneline">有 ${stale.length} 件是之前排的，要不要重新安排？<button class="linkbtn" data-act="stale-review">看看</button></p>` : ''}
   ${overdueOther.length ? `<p class="oneline warn-note">待辦池有 ${overdueOther.length} 件已逾期 <button class="linkbtn" data-act="goto" data-tab="pool">去看</button></p>` : ''}
 
   <div class="section-head habits-head"><h2>今天的小習慣${helpTip('stamp', '點空白印記＝完成並蓋章。點已蓋的章可以改成最低版本、休息或復原。按住空白印記不放，可以直接選最低版本或休息。')}</h2>${items.length ? `<span class="pad-n">蓋了 ${execHabits}／${items.length}</span>` : ''}</div>
