@@ -39,6 +39,12 @@ test('待辦池順序：新加的（沒排過）在最上面；排過的照拖�
   const out = L.poolOrder([T('a', 2), T('b', 0), T('new'), T('c', 1)], '2026-12-17').map((t) => t.id);
   eq(out.join(','), 'new,b,c,a');
 });
+test('剛選進今天的事排在今天最後，其他順序不變', () => {
+  const D = '2026-12-17';
+  const T = (id, order, day) => ({ id, title: id, status: day ? 'scheduled' : 'inbox', scheduledDate: day || null, createdAt: '2026-12-01T00:00:00Z', ...(order == null ? {} : { order }) });
+  const out = L.todayLast([T('new', null, D), T('a', 0, D), T('x', 1), T('b', 2, D)], D, ['new']).map((t) => t.id);
+  eq(out.join(','), 'a,b,x,new');
+});
 test('封存當天起不再出現在今天，之前的日子保留', () => {
   // 12/17 封存 → 最後有效日是 12/16
   const h = { startDate: '2026-12-01', endDate: '2026-12-16', status: 'archived' };
