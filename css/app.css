@@ -718,7 +718,7 @@ h2 { font-size: 19px; font-weight: 700; letter-spacing: 0; line-height: 1.4; }
 
 /* 版面：左右 20、區塊間 28 */
 header { padding: calc(8px + env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right)) 0 max(var(--pad), env(safe-area-inset-left)); min-height: calc(48px + env(safe-area-inset-top)); }
-main { padding: 0 max(var(--pad), env(safe-area-inset-right)) 24px max(var(--pad), env(safe-area-inset-left)); }
+main { padding: calc(12px + env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right)) 24px max(var(--pad), env(safe-area-inset-left)); }
 .section-head { margin-top: 28px; margin-bottom: 4px; align-items: center; }
 .section-head h2 { display: flex; align-items: baseline; gap: 8px; }
 .pad-n { font-size: 14px; font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; }
@@ -794,14 +794,11 @@ svg.ic { stroke-width: 1.7; }
 .daymin select { -webkit-appearance: none; appearance: none; border: 0; border-radius: 999px; background: var(--tint) var(--caret) no-repeat right 12px center / 11px 7px; color: var(--ink); font: 500 16px/1 var(--sans); min-height: 44px; padding: 0 30px 0 14px; }
 .daymin-n { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .daymin.reached .daymin-n { color: var(--sage-ink); }
-.extra-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
-.extra-line .disclosure { flex: 1; width: auto; min-width: 0; min-height: 44px; text-align: left; }
-.extra-line .disclosure::after { content: ''; display: inline-block; width: 11px; height: 7px; margin-left: 8px; vertical-align: middle; background: var(--caret) no-repeat center / contain; opacity: .6; }
-.extra-line .disclosure[aria-expanded="true"]::after { transform: rotate(180deg); }
-.extra-line .warn { font-style: normal; }
-.extra-line .linkbtn { flex: none; white-space: nowrap; }
+/* 達標線：線以上做完就達標，線以下照樣看得到 */
+.min-line { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 13px; font-weight: 500; color: var(--sage-ink); }
+.min-line::before, .min-line::after { content: ''; flex: 1; height: 2px; border-radius: 2px; background: var(--sage); }
+.today-settings { display: block; margin: 28px auto 0; min-height: 44px; }
 .pad-enough { margin: 2px 0 4px; font-size: 14px; color: var(--sage-ink); }
-.extra-tasks .text strong { color: var(--muted); }
 .disclosure.small-dis { color: var(--muted); font-size: 14px; padding: 10px 0; }
 .done-rows .task { opacity: 1; }
 .oneline { font-size: 14px; }
@@ -908,3 +905,47 @@ nav button.active { color: var(--ink); font-weight: 600; }
 .state-opt { border-radius: 14px; }
 .tour h3 { font-family: var(--sans); font-size: 22px; font-weight: 700; }
 #toast { border-radius: 14px; }
+
+/* =========================================================
+   v1.9 溫暖柔和：奶油底、暖棕字、白色圓角卡片、黑貓站在目標卡上
+   ========================================================= */
+:root {
+  --paper: #FDF8EE; --accent: #F8D860; --accent-line: #E0B93A; --tint: #FCEFC4; --peach: #FCEDE0;
+  --ink: #3B322A; --muted: #7A6E61; --faint: #A3978A; --line: #F1E9DC; --soft: #F7EFE1;
+  --lift: 0 2px 14px rgba(120, 90, 40, .07);
+}
+@media (min-width: 600px) { html, body { background: #F3ECDF; } }
+nav { background: rgba(253, 248, 238, .95); }
+
+/* 今天：黑貓站在本月目標卡片上 */
+.dayline { min-height: 88px; margin: 0; align-items: flex-end; }
+.dayline .day-md, .dayline .day-wd, .dayline .day-hi { padding-bottom: 14px; line-height: 1.2; }
+.cat.mini { width: 74px; height: 86px; margin: 0 10px -3px 0; position: relative; z-index: 1; }
+.cat.mini .cat-img { --k: .7; }
+.goalstrip, .goal-none { margin-top: 0; }
+.goalstrip { padding: 10px 18px; border-radius: 24px; box-shadow: var(--lift); }
+
+.card { margin-top: 10px; padding: 4px 16px; border-radius: 24px; background: var(--surface); box-shadow: var(--lift); }
+.card .task:last-child { border-bottom: 0; }
+.card .check { margin-left: -10px; }
+.card .min-line { margin: 4px 0; }
+.card .empty { padding: 18px 0; text-align: center; }
+.daymin-n { font-size: 14px; }
+.daymin-n.reached { color: var(--sage-ink); }
+.daymin { min-height: 52px; font-size: 14px; border-top: 1px solid var(--line); }
+.daymin select { min-height: 40px; background-color: transparent; padding: 0 22px 0 4px; background-position: right 4px center; }
+.daymin .pick-pool { background: var(--tint); }
+.stampcard { background: var(--peach); border: 0; border-radius: 24px; box-shadow: none; }
+.slot-ring { stroke: #C9B6A4; }
+
+/* 待辦池、月計畫、成長手帳：同樣的白色圓角卡片 */
+.pad-group > .rows { margin-top: 8px; border-radius: 24px; background: var(--surface); box-shadow: var(--lift); overflow: hidden; }
+.pad-group > .rows .empty { padding: 18px 16px; }
+.swipe > .task, .notepad .task, .notepad .task:last-child, .notepad .task.is-today { background: var(--surface); padding-left: 6px; padding-right: 10px; }
+.notepad .swipe:last-child .task { border-bottom: 0; }
+.hlist { margin-top: 8px; padding: 4px 16px; border-radius: 24px; background: var(--surface); box-shadow: var(--lift); }
+.hlist .hrow:last-child { border-bottom: 0; }
+.wishbox { background: var(--peach); border-radius: 20px; }
+.goalcard, .sheet { border-radius: 24px; box-shadow: var(--lift); }
+.sheet { border: 0; }
+.gc-bar i { background: var(--ink); }
