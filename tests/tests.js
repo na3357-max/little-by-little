@@ -134,6 +134,27 @@ test('推薦：一件重要＋最多兩件有餘力；疲累不推額外', () =>
   eq(L.suggestTasks(tasks, '2026-12-17', 'normal', 65).extras.map((t) => t.id), ['d']);
 });
 
+test('每日最低件數：先做的只留到達標為止，其餘是有餘力再做', () => {
+  const open = ['a', 'b', 'c', 'd'];
+  eq(L.splitDaily(open, 0, 2), { focus: ['a', 'b'], extra: ['c', 'd'], reached: false });
+  eq(L.splitDaily(open, 1, 2), { focus: ['a'], extra: ['b', 'c', 'd'], reached: false });
+  eq(L.splitDaily(open, 3, 2), { focus: [], extra: open, reached: true });
+  eq(L.splitDaily(open, 0, 0), { focus: open, extra: [], reached: false });
+  eq(L.splitDaily([], 0, 2).reached, false);
+});
+test('每日最低件數：只算今天做完的；舊資料自動補預設值、改過的不動', () => {
+  ok(L.doneOn({ status: 'done', completedDate: '2026-12-17' }, '2026-12-17'));
+  ok(!L.doneOn({ status: 'done', completedDate: '2026-12-16', scheduledDate: '2026-12-17' }, '2026-12-17'));
+  ok(!L.doneOn({ status: 'scheduled', completedDate: '2026-12-17' }, '2026-12-17'));
+  eq(S.migrate({ schemaVersion: 2, settings: {} }).settings.dailyMin, 2);
+  eq(S.migrate({ schemaVersion: 2, settings: { dailyMin: 0 } }).settings.dailyMin, 0);
+});
+
+test('目標天數：讀得到自己寫的天數，沒寫就不猜', () => {
+  eq(L.targetDays('本月實際閱讀至少 15 天', 31), 15); eq(L.targetDays('累積10天', 30), 10);
+  eq(L.targetDays('每 3 天整理一次', 31), null); eq(L.targetDays('至少 40 天', 31), null); eq(L.targetDays('', 31), null);
+});
+
 /* 匯入 */
 const goodPlan = () => ({ schemaVersion: 1, month: '2027-01', goals: [{ title: '重新養成閱讀習慣', why: 'x', outcome: '本月實際閱讀至少 15 天', habits: [{ title: '睡前閱讀', cue: '擦完乳液後', normal: { description: '閱讀 10 分鐘', minutes: 10 }, minimum: { description: '閱讀 2 頁', minutes: 2 }, schedule: { type: 'weeklyTarget', timesPerWeek: 5 }, startDate: '2027-01-01', trialDays: 7 }] }], rationale: 'r' });
 test('匯入：規格範例 JSON 通過', () => { const v = I.validatePlan(goodPlan(), { month: '2027-01', today: '2026-12-17' }); ok(v.ok, JSON.stringify(v.errors)); eq(v.plan.goals[0].habits[0].schedule, { type: 'weeklyTarget', timesPerWeek: 5 }); });
