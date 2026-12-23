@@ -218,6 +218,13 @@ export function splitDaily(open, doneCount, min) {
   return { focus: open.slice(0, left), extra: open.slice(left), reached: left === 0 };
 }
 
+/** 目標文字裡自己寫的天數（例：「至少 15 天」→ 15）；沒寫或超過當月天數就回傳 null */
+export function targetDays(text, monthLen) {
+  const m = /(?:至少|達到|滿|累積)\s*(\d+)\s*天/.exec(text || '');
+  const n = m ? Number(m[1]) : 0;
+  return n > 0 && n <= monthLen ? n : null;
+}
+
 /** 今日推薦：一件重要的事＋最多兩件「有餘力」（疲累時不推額外） */
 export function suggestTasks(tasks, today, energy, remaining) {
   const pool = tasks.filter((t) => {
