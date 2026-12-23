@@ -1,5 +1,5 @@
 // Service Worker：版本化快取 App 外殼，離線可開。只快取程式與圖檔，不碰使用者資料（IndexedDB）。
-const VERSION = '1.9.4';
+const VERSION = '1.9.5';
 const CACHE = 'lbl-shell-' + VERSION;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
