@@ -938,6 +938,16 @@ nav { background: rgba(253, 248, 238, .95); }
 .stampcard { background: var(--peach); border: 0; border-radius: 24px; box-shadow: none; }
 .slot-ring { stroke: #C9B6A4; }
 
+/* 待辦池：以「寫下來」為主 */
+.write-big { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 20px; border-radius: 24px; background: var(--surface); box-shadow: var(--lift); border: 2px solid var(--accent); }
+.write-big:focus-within { border-color: var(--accent-line); }
+.write-big input { flex: 1; min-width: 0; min-height: 52px; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink); font: 400 18px/1.4 var(--sans); }
+.write-big input::placeholder { color: var(--muted); opacity: 1; }
+.write-big button { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 18px; background: var(--accent); color: var(--ink); }
+.write-big button .ic { width: 26px; height: 26px; stroke-width: 2; }
+.write-ok { min-height: 22px; margin: 8px 0 8px 20px; font-size: 14px; line-height: 22px; color: var(--sage-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notepad .swipe > .task.fresh { background: #FFF9E3; }
+
 /* 待辦池、月計畫、成長手帳：同樣的白色圓角卡片 */
 .pad-group > .rows { margin-top: 8px; border-radius: 24px; background: var(--surface); box-shadow: var(--lift); overflow: hidden; }
 .pad-group > .rows .empty { padding: 18px 16px; }
