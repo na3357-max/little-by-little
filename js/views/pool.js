@@ -198,28 +198,56 @@ function glide(el, from, ms, easing) {
   if (still() || !el || !el.animate || Math.abs(from) < 1) return;
   el.animate([{ transform: `translateY(${from}px)` }, { transform: 'translateY(0)' }], { duration: ms, easing });
 }
+/** 這次交換會不會跨過達標線（今天頁的 cut-N：線在第 N 列下面） */
+function crossesLine(down) {
+  const m = /cut-(\d+)/.exec(dg.list.className); if (!m) return false;
+  const i = rowsBoxes(dg.list).indexOf(dg.box);
+  return down ? i === m[1] - 1 : i === Number(m[1]);
+}
 /** 和旁邊那列交換：只搬旁邊的列，被拖的列留在原處，手指才不會脫手 */
-function swap(sib, down) {
+function swap(sib, down, heavy) {
   const top = dg.box.offsetTop, was = sib.offsetTop;
   dg.list.insertBefore(sib, down ? dg.box : dg.box.nextSibling);
-  dg.y0 += dg.box.offsetTop - top; dg.moved = true;
+  const shift = dg.box.offsetTop - top;
+  dg.y0 += shift; dg.vis -= shift; dg.moved = true;
   glide(sib, was - sib.offsetTop, 200, 'cubic-bezier(.2, .8, .3, 1)');
-  buzz(6);
+  buzz(heavy ? 16 : 6);
+  if (heavy && !still()) {
+    const line = rowsBoxes(dg.list)[/cut-(\d+)/.exec(dg.list.className)[1] - 1];
+    try { line.animate([{ transform: 'none' }, { transform: 'scaleY(3)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out', pseudoElement: '::before' }); } catch (_) { /* 舊瀏覽器 */ }
+  }
+}
+/** 阻力：剛離開格子時黏住、越推越快；上下沒有列可換時像橡皮筋拉不動 */
+function resist(dy) {
+  const sib = dy > 0 ? dg.box.nextElementSibling : dg.box.previousElementSibling;
+  const s = Math.sign(dy), d = Math.abs(dy);
+  if (!sib || !sib.dataset.sort) return s * 34 * (1 - Math.exp(-d / 90));
+  const h = sib.offsetHeight;
+  return s * h * Math.pow(Math.min(1, d / h), 1.9);
 }
 function follow() {
-  // 手指移得快時一次跨好幾列
+  // 手指移得快時一次跨好幾列；跨過達標線要多推一點
   for (let guard = 0; guard < 50; guard++) {
-    const dy = dg.y - dg.y0;
-    const next = dg.box.nextElementSibling, prev = dg.box.previousElementSibling;
-    if (next && next.dataset.sort && dy > next.offsetHeight * .55) swap(next, true);
-    else if (prev && prev.dataset.sort && dy < -prev.offsetHeight * .55) swap(prev, false);
-    else break;
+    const dy = dg.y - dg.y0, down = dy > 0;
+    const sib = down ? dg.box.nextElementSibling : dg.box.previousElementSibling;
+    if (!sib || !sib.dataset.sort) break;
+    const heavy = crossesLine(down);
+    if (Math.abs(dy) <= sib.offsetHeight * (heavy ? .82 : .6)) break;
+    swap(sib, down, heavy);
   }
-  dg.box.style.transform = `translateY(${dg.y - dg.y0}px)`;
+  if (still()) { dg.vis = dg.y - dg.y0; dg.box.style.transform = `translateY(${dg.vis}px)`; }
+}
+/** 每一格畫面往目標追一點，換格時就會「喀」地彈進去 */
+function settle(ms) {
+  if (still()) return;
+  const to = resist(dg.y - dg.y0);
+  dg.vis += (to - dg.vis) * (1 - Math.exp(-ms / 38));
+  dg.box.style.transform = `translateY(${dg.vis.toFixed(2)}px)`;
 }
 /** 停在上下邊緣時持續捲動，越靠邊越快（手指不動也會捲） */
-function edgeScroll() {
+function edgeScroll(now) {
   if (!dg) return;
+  settle(Math.min(50, now - (dg.last || now - 16))); dg.last = now;
   const top = 80, bottom = innerHeight - 150;
   const s = dg.y < top ? -Math.min(12, (top - dg.y) / 6) : dg.y > bottom ? Math.min(12, (dg.y - bottom) / 6) : 0;
   if (s) { const before = scrollY; scrollBy(0, s); if (scrollY !== before) { dg.y0 -= scrollY - before; follow(); } }
@@ -231,7 +259,7 @@ document.addEventListener('pointerdown', (e) => {
   if (!h || e.button !== 0 || dg) return;
   const box = h.closest('[data-sort]'); if (!box) return;
   e.preventDefault();
-  dg = { box, list: box.parentElement, y0: e.clientY, y: e.clientY, id: e.pointerId, moved: false };
+  dg = { box, list: box.parentElement, y0: e.clientY, y: e.clientY, id: e.pointerId, moved: false, vis: 0 };
   box.classList.add('dragging'); dg.list.classList.add('sorting');
   buzz(12);
   try { h.setPointerCapture(e.pointerId); } catch (_) { /* 舊瀏覽器 */ }
@@ -249,7 +277,7 @@ function endDrag(e) {
   if (d.moved) saveOrder(d.list); // 先存好，下面只是放下的動畫
   const box = d.moved ? document.querySelector(`[data-sort="${d.box.dataset.sort}"]`) : d.box;
   if (!box) return;
-  glide(box, d.y - d.y0, 280, SPRING);
+  glide(box, d.vis, 280, SPRING);
   if (d.moved) { buzz(10); box.classList.add('dropped'); setTimeout(() => box.classList.remove('dropped'), 500); }
 }
 document.addEventListener('pointerup', endDrag);
