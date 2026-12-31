@@ -161,6 +161,16 @@ test('目標天數：讀得到自己寫的天數，沒寫就不猜', () => {
   eq(L.targetDays('每 3 天整理一次', 31), null); eq(L.targetDays('至少 40 天', 31), null); eq(L.targetDays('', 31), null);
 });
 
+test('回顧次數：完整和最低都算，休息、別的習慣、範圍外不算', () => {
+  const l = (date, state, habitId = 'h1') => ({ habitId, date, state });
+  eq(L.countDone([l('2026-12-02', 'full'), l('2026-12-09', 'minimum'), l('2026-12-16', 'rest'), l('2026-12-16', 'full', 'h2'), l('2026-11-01', 'full')], 'h1', '2026-12-01', '2026-12-28'), 2);
+});
+test('每週回顧與純興趣跟著備份走', () => {
+  const st = S.migrate({ schemaVersion: 2, dayPlans: [{ date: '2026-12-14', review: { good: 'x' }, joy: '跳舞' }] });
+  eq(st.settings.joyLabel, ''); const b = S.exportBackup(st); ok(I.validateBackup(b, S.SCHEMA_VERSION).ok);
+  eq(S.upgradeBackupData(b.data, 2).dayPlans[0], { date: '2026-12-14', review: { good: 'x' }, joy: '跳舞' });
+});
+
 /* 匯入 */
 const goodPlan = () => ({ schemaVersion: 1, month: '2027-01', goals: [{ title: '重新養成閱讀習慣', why: 'x', outcome: '本月實際閱讀至少 15 天', habits: [{ title: '睡前閱讀', cue: '擦完乳液後', normal: { description: '閱讀 10 分鐘', minutes: 10 }, minimum: { description: '閱讀 2 頁', minutes: 2 }, schedule: { type: 'weeklyTarget', timesPerWeek: 5 }, startDate: '2027-01-01', trialDays: 7 }] }], rationale: 'r' });
 test('匯入：規格範例 JSON 通過', () => { const v = I.validatePlan(goodPlan(), { month: '2027-01', today: '2026-12-17' }); ok(v.ok, JSON.stringify(v.errors)); eq(v.plan.goals[0].habits[0].schedule, { type: 'weeklyTarget', timesPerWeek: 5 }); });
