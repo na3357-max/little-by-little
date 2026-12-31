@@ -1079,6 +1079,22 @@ body.reduce-motion .slot.fx, body.reduce-motion .slot.fx .stamp-btn::after, body
 /* 面板已經開著時重畫內容，不重播滑入動畫 */
 .panel.settled { animation: none; }
 
+/* 純興趣按鈕（今天頁）與每週回顧 */
+.joy { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; margin-top: 10px; padding: 8px 18px; border: 0; border-radius: 24px; background: var(--surface); box-shadow: var(--lift); color: var(--ink); font-size: 15px; text-align: left; }
+.joy-r { flex: none; font-size: 14px; color: var(--muted); }
+.joy.on { background: var(--tint); }
+.joy.on .joy-r { color: var(--ink); }
+.rv { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 16px; padding: 10px 12px 10px 18px; border-radius: 24px; background: var(--surface); box-shadow: var(--lift); }
+.rv-t { min-width: 0; }
+.rv-t strong { display: block; font-size: 15px; }
+.rv-t .small { display: block; font-size: 13px; color: var(--muted); }
+.rv .linkbtn { flex: none; }
+.rv-q { display: block; margin: 16px 0 0; }
+.rv-q > span { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+.rv-q textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: 400 16px/1.5 var(--sans); resize: vertical; }
+.rv-n { margin: 12px 0 0; font-size: 14px; }
+.rv-q + .btn { margin-top: 18px; }
+
 /* 背景：細細的方格紙（1px 淡線、18px 一格），跟著內容一起捲動；卡片維持純白 */
 :root { --grid: rgba(176, 138, 78, .065); }
 #app { background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 18px 18px; background-position: center top; }
