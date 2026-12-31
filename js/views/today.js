@@ -1,7 +1,7 @@
-import { app, commit, openSheet, habitItemsFor, setHabitLog, toggleTaskDone, scheduleTasks, activeGoals, monthNow } from '../core.js';
+import { app, commit, openSheet, habitItemsFor, setHabitLog, toggleTaskDone, scheduleTasks, activeGoals, monthNow, dayPlanOf, reviewOf, touch } from '../core.js';
 import { goalProgress, howText } from './plan.js';
 import { esc, toast, helpTip, ICON, hapOverlay } from '../ui.js';
-import { relLabel, diffDays } from '../date.js';
+import { relLabel, diffDays, weekdayISO, weekStart } from '../date.js';
 import { taskFlags, poolOrder, doneOn, splitDaily } from '../logic.js';
 
 const MSGS = ['今天慢慢來。', '喵？', '幹嘛啦。', '好啦，去做一件小事。'];
@@ -149,7 +149,9 @@ export function render() {
   ${overdueOther.length ? `<p class="oneline warn-note">待辦池有 ${overdueOther.length} 件已逾期 <button class="linkbtn" data-act="goto" data-tab="pool">去看</button></p>` : ''}
 
   <div class="section-head habits-head"><h2>今天的小習慣${helpTip('stamp', '點空白印記＝完成並蓋章。點已蓋的章可以改成最低版本、休息或復原。按住空白印記不放，可以直接選最低版本或休息。')}</h2>${items.length ? `<span class="pad-n">蓋了 ${execHabits}／${items.length}</span>` : ''}</div>
+  ${joyRow()}
   ${stampCard(items)}
+  ${weekdayISO(today) === 7 && S.habits.length && !reviewOf(weekStart(today)) ? '<p class="oneline">這週過得如何？三題就好。<button class="linkbtn strong" data-act="week-review">寫回顧</button></p>' : ''}
   ${backupNudge()}
   <button class="linkbtn muted today-settings" data-act="open-settings">設定與備份</button>`;
 }
@@ -233,6 +235,14 @@ function stampCard(items) {
   </section>`;
 }
 
+/** 純興趣：只記今天有做，沒有目標、次數、也不進統計。名稱在設定裡填，沒填就不出現 */
+function joyRow() {
+  const name = (app.S.settings.joyLabel || '').trim();
+  if (!name) return '';
+  const p = dayPlanOf(app.today); const on = !!(p && p.joy);
+  return `<button class="joy ${on ? 'on' : ''}" data-act="joy-toggle" aria-pressed="${on}"><span>今天有${esc(name)}</span><span class="joy-r">${on ? '✓ 開心就好' : '有的話點一下'}</span></button>`;
+}
+
 function backupNudge() {
   const S = app.S; const m = S.meta;
   if (S.habitLogs.length + S.tasks.length <= 5) return '';
@@ -307,6 +317,12 @@ export const actions = {
   'task-edit'(el) { openSheet('taskEdit', { id: el.dataset.id }); },
   'add-today'(el) { scheduleTasks([el.dataset.id], app.today); },
   'stale-review'() { openSheet('stale'); },
+  'joy-toggle'() {
+    const on = !((dayPlanOf(app.today) || {}).joy);
+    if (on) flashPose('happy', 1100);
+    commit((S) => { const p = dayPlanOf(app.today, true); if (on) p.joy = S.settings.joyLabel.trim(); else delete p.joy; touch(p); });
+  },
+  'week-review'() { openSheet('weekReview', {}); },
   'month-setup'() { openSheet('monthSetup', {}); },
   'backup-snooze'() { commit((S) => { const d = new Date(); d.setDate(d.getDate() + 14); S.meta.backupNudgeSnoozeUntil = d.toISOString().slice(0, 10); }); toast('兩週後再提醒'); },
 };

@@ -109,6 +109,7 @@ export function render() {
     <div class="rows">${drafts.map((d) => `<div class="task"><div class="text"><strong>${esc((d.rawValidatedPlan.goals || []).map((g) => g.title).join('、') || '未命名草稿')}</strong><span class="small">${d.source === 'import' ? '外部 AI 匯入' : '手動建立'} · ${d.createdAt.slice(5, 10).replace('-', '/')}</span></div><button class="linkbtn strong" data-act="draft-open" data-id="${d.id}">審核</button></div>`).join('')}</div>` : ''}
 
   <div class="section-head"><h2>我的習慣</h2><button class="linkbtn strong" data-act="habit-new">＋ 新增</button></div>
+  ${live.filter((h) => h.status === 'active').length > 2 ? '<p class="oneline">同時培養超過 2 個，容易累。可以點進去先暫停一個。</p>' : ''}
   <div class="hlist">${live.length ? live.map((h) => habitRow(h)).join('') : '<p class="empty">還沒有習慣。</p>'}</div>
 
   <button class="disclosure" data-act="plan-archive" aria-expanded="${!!U.planArchOpen}">已封存（${archivedHabits.length + history.length}）</button>

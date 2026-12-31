@@ -1,10 +1,21 @@
-import { app, openSheet, logIndex } from '../core.js';
+import { app, openSheet, logIndex, dayPlanOf, reviewOf, reviewWeek, lastReview } from '../core.js';
 import { esc, ICON, helpTip } from '../ui.js';
 import { stampMark } from './today.js';
 import { labelMonth, monthDays, weekdayISO, addMonths, monthOf, weekDays, labelLong, labelMD } from '../date.js';
 import { habitDayState, habitEntry, habitStats, logKey, pct, habitVersionAt } from '../logic.js';
 
 const DETAIL = { full: '完整完成', minimum: '最低版本', missed: '未完成', unrecorded: '未記錄', off: '非排定日', pending: '今天還沒記錄', future: '' };
+
+export const CHOICE = { keep: '保留', shrink: '縮小', drop: '刪掉' };
+
+/** 每週回顧：最上面一張小卡，寫過就顯示自己上次的決定 */
+function reviewCard() {
+  if (!app.S.habits.length) return '';
+  const p = lastReview(); const r = p && p.review;
+  const done = !!reviewOf(reviewWeek());
+  const text = !r ? '三題，五分鐘以內' : r.choice ? `${labelMD(p.date)} 那週決定：${CHOICE[r.choice]}「${esc(r.habitTitle)}」` : `${labelMD(p.date)} 那週寫過了，沒有要改的`;
+  return `<div class="rv"><span class="rv-t"><strong>每週回顧</strong><span class="small">${text}</span></span><button class="linkbtn strong" data-act="week-review">${done ? '看這週的' : '寫回顧'}</button></div>`;
+}
 
 function habitsInMonth(ym) {
   const days = monthDays(ym); const first = days[0]; const last = days[days.length - 1];
@@ -85,6 +96,7 @@ export function render() {
   const tasksDone = S.tasks.filter((t) => t.status === 'done' && t.completedDate && range.includes(t.completedDate)).length;
 
   return `<div class="pool-head"><h1 class="hand page-title">成長手帳${helpTip('rec', '點日期可以看那天的紀錄，也可以補記或修改。凌晨換日前做的事算前一天。')}</h1></div>
+  ${reviewCard()}
   <div class="chips scroll">${[['all', '全部習慣'], ...habits.map((h) => [h.id, h.title])].map(([k, v]) => `<button class="chip ${U.recordHabit === k ? 'active' : ''}" data-act="rec-habit" data-v="${k}" aria-pressed="${U.recordHabit === k}">${esc(v)}</button>`).join('')}</div>
   <div class="sheet cal-sheet">
     <div class="flex cal-head"><button class="iconbtn" data-act="rec-month" data-n="-1" aria-label="上個月">${ICON.left}</button><strong>${labelMonth(ym)}</strong><button class="iconbtn" data-act="rec-month" data-n="1" aria-label="下個月" ${ym >= monthOf(today) ? 'disabled' : ''}>${ICON.right}</button></div>
@@ -96,6 +108,7 @@ export function render() {
   <div class="sheet day-detail">
     <div class="flex"><span class="muted">${labelLong(sel)}</span></div>
     ${detailRows || '<p class="empty">這天沒有排定的習慣。</p>'}
+    ${(dayPlanOf(sel) || {}).joy ? `<p class="lines">♪ 這天有${esc(dayPlanOf(sel).joy)}</p>` : ''}
     ${doneTasks.length ? `<p class="small-title">完成的待辦</p>${doneTasks.map((t) => `<p class="lines">✓ ${esc(t.title)}</p>`).join('')}` : ''}
   </div>
   <div class="section-head"><h2>${U.reviewRange === 'week' ? '這週' : '這個月'}的小改變</h2><div class="seg"><button class="${U.reviewRange === 'week' ? 'active' : ''}" data-act="rec-range" data-v="week">週</button><button class="${U.reviewRange === 'month' ? 'active' : ''}" data-act="rec-range" data-v="month">月</button></div></div>
