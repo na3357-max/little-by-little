@@ -1,5 +1,5 @@
 // App 狀態容器與資料操作（所有寫入都經過 commit → 儲存 → 重繪）。
-import { lifeDayKey, monthOf, addDays, isWeekend } from './date.js';
+import { lifeDayKey, monthOf, addDays, isWeekend, weekStart, weekdayISO } from './date.js';
 import { saveState, nowISO, uid } from './store.js';
 import { toast } from './ui.js';
 import { habitEntry, indexLogs, logKey, availableFor, capacityOf, weekExecCount, poolOrder, todayLast } from './logic.js';
@@ -41,6 +41,17 @@ export function energyOf(date) { const p = dayPlanOf(date); return (p && p.energ
 export function availableOf(date) { return availableFor(date, app.S.settings, dayPlanOf(date)); }
 export function capOf(date) { return capacityOf(availableOf(date), app.S.settings.bufferRatio); }
 export function defaultMinutes(date) { return isWeekend(date) ? app.S.settings.weekendMinutes : app.S.settings.weekdayMinutes; }
+
+/* ---------- 每週回顧（存在那一週週一的 dayPlan，備份會一起帶走） ---------- */
+export function reviewOf(monday) { const p = dayPlanOf(monday); return (p && p.review) || null; }
+/** 現在該寫哪一週：週一、週二還沒寫上週的，就先寫上週；其他時候寫這週 */
+export function reviewWeek() {
+  const cur = weekStart(app.today); const last = addDays(cur, -7);
+  return weekdayISO(app.today) <= 2 && !reviewOf(last) && !reviewOf(cur) && app.S.habitLogs.some((l) => l.date >= last && l.date < cur) ? last : cur;
+}
+export function lastReview() {
+  return app.S.dayPlans.filter((p) => p.review).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+}
 
 /* ---------- 習慣 ---------- */
 export const logIndex = () => indexLogs(app.S.habitLogs);

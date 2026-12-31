@@ -2,18 +2,24 @@
 import {
   app, commit, openSheet, closeSheet, touch, dayPlanOf, availableOf, capOf, defaultMinutes, habitItemsFor, setHabitLog,
   saveHabit, setHabitStatus, archiveEnd, deleteTasks, cleanSchedule as cleanSched, updateTask, scheduleTasks, toggleTaskDone, archiveTasks, addTask, activeGoals, habitsOfGoal,
-  newHabitCount, acceptDraft, monthNow, getLog,
+  newHabitCount, acceptDraft, monthNow, getLog, reviewOf, reviewWeek,
 } from './core.js';
+import { CHOICE } from './views/record.js';
 import { hasMinimum, stampMark } from './views/today.js';
 import { esc, toast, askConfirm, downloadFile, copyText, sticker, ARROW, ICON } from './ui.js';
 import { addDays, labelLong, labelMD, relLabel, addMonths, labelMonth, labelMonthShort, weekdayISO, isKey, WD, monthOf } from './date.js';
-import { taskFlags, todayLoad, scheduleText, habitEntry, habitVersionAt, ENERGY } from './logic.js';
+import { taskFlags, todayLoad, scheduleText, habitEntry, habitVersionAt, ENERGY, countDone } from './logic.js';
 import { parseJSONText, validatePlan, planHash, buildPlanPrompt, validateBackup, mergeData, COLLECTIONS, COLLECTION_LABEL, MAX_GOALS, MAX_NEW_HABITS } from './importer.js';
 import { uid, nowISO, exportBackup, replaceState, buildDemo, clearDemo, emptyState, migrate, backend, SCHEMA_VERSION, upgradeBackupData } from './store.js';
 import { APP_VERSION } from './version.js';
 
 const ESTIMATES = [5, 10, 15, 30, 60];
 const TZS = ['Asia/Taipei', 'Asia/Tokyo', 'Asia/Hong_Kong', 'Asia/Shanghai', 'Asia/Singapore', 'Europe/London', 'America/Los_Angeles', 'America/New_York'];
+/* 新增習慣的範本：都是每週一次，附最低版本 */
+const HABIT_TPL = [
+  { title: '打扮日', cue: '出門前', normal: { description: '化好妝，拍 3～5 段（前一晚先掛好衣服）', minutes: 10 }, minimum: { description: '擦口紅，拍一張全身照', minutes: 2 }, schedule: { type: 'weekdays', days: [3] }, skipWeeks: 0 },
+  { title: '剪輯', cue: '洗完澡後', normal: { description: '剪 25 分鐘，時間到就停', minutes: 25 }, minimum: { description: '只選 3 段素材', minutes: 5 }, schedule: { type: 'weekdays', days: [4] }, skipWeeks: 1 },
+];
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const A = () => app.UI.sheet.args;
 const F = () => app.UI.sheet.args.form;
@@ -478,7 +484,7 @@ export const SHEETS = {
           ${a.eff === 'custom' ? `<input type="date" data-bind-args="effDate" min="${h.startDate}" value="${a.effDate}">` : ''}<small>之前的紀錄維持原本的版本，不會被改寫。</small></div>`
           : field('開始日期', `<input type="date" data-bind-args="effDate" value="${a.effDate}">`)}`;
       const trial = h && h.trialDays && h.startDate && h.startDate <= app.today ? Math.floor((Date.parse(app.today) - Date.parse(h.startDate)) / 86400000) : null;
-      return `${h && trial != null && trial < h.trialDays ? `<p class="muted">試行第 ${trial + 1}／${h.trialDays} 天 · ${h.startDate.slice(5).replace('-', '/')} 開始</p>` : h && h.startDate ? `<p class="muted">${h.startDate.slice(5).replace('-', '/')} 開始</p>` : ''}
+      return `${h ? '' : `<div class="field"><span>從範本帶入（可以再改）</span><div class="chips tight">${HABIT_TPL.map((t, i) => `<button type="button" class="chip ${a.tpl === i ? 'active' : ''}" data-act="he-tpl" data-v="${i}">${t.title}</button>`).join('')}</div></div>`}${h && trial != null && trial < h.trialDays ? `<p class="muted">試行第 ${trial + 1}／${h.trialDays} 天 · ${h.startDate.slice(5).replace('-', '/')} 開始</p>` : h && h.startDate ? `<p class="muted">${h.startDate.slice(5).replace('-', '/')} 開始</p>` : ''}
       ${field('習慣名稱', input('title', f.title, 'placeholder="例如：睡前閱讀" autocomplete="off" enterkeyhint="done"'))}
       ${h ? more : `<button type="button" class="disclosure" data-act="he-more" aria-expanded="${a.more}">${a.more ? '收起設定' : '更多設定：頻率、時間、習慣堆疊、最低版本'}</button>${a.more ? more : `<p class="tiny">預設：每天、從今天開始。</p>`}`}
       <button class="btn" data-act="he-save">${h ? '儲存' : '新增習慣'}</button>
@@ -487,6 +493,13 @@ export const SHEETS = {
       <div class="row-btns" style="margin-top:8px"><button class="btn secondary" data-act="he-status" data-v="archived">封存（停止，紀錄保留）</button></div>` : ''}`;
     },
     actions: {
+      'he-tpl'(el) {
+        const a = A(); const { skipWeeks, ...t } = clone(HABIT_TPL[Number(el.dataset.v)]);
+        Object.assign(a.form, t); a.tpl = Number(el.dataset.v); a.more = true;
+        // 從下一個排定的星期開始；第二個習慣再晚一週，不要同一週開始兩件事
+        let d = addDays(app.today, 1); while (weekdayISO(d) !== t.schedule.days[0]) d = addDays(d, 1);
+        a.effDate = addDays(d, 7 * skipWeeks); rerender();
+      },
       'he-more'() { A().more = !A().more; rerender(); },
       'he-min'(el) { F().normal.minutes = el.dataset.v === '' ? null : Number(el.dataset.v); rerender(); },
       'he-eff'(el) { const a = A(); a.eff = el.dataset.v; if (a.eff === 'today') a.effDate = app.today; if (a.eff === 'tomorrow') a.effDate = addDays(app.today, 1); rerender(); },
@@ -645,6 +658,48 @@ export const SHEETS = {
     },
   },
 
+  /* 每週回顧：三題都可以空白；第三題一次只改一個習慣 */
+  weekReview: {
+    title: () => '每週回顧',
+    init(args) {
+      args.week = reviewWeek();
+      args.form = { good: '', stuck: '', habitId: null, choice: null, ...(reviewOf(args.week) || {}) };
+    },
+    body() {
+      const f = F(); const wk = A().week;
+      const live = app.S.habits.filter((h) => ['active', 'maintenance'].includes(h.status) && h.startDate <= app.today || h.id === f.habitId);
+      const from = addDays(app.today, -27);
+      return `<p class="muted">${labelMD(wk)}～${labelMD(addDays(wk, 6))}</p>
+      <label class="rv-q"><span>哪件事做完後感覺比較好？</span><textarea data-bind="good" rows="2">${esc(f.good)}</textarea></label>
+      <label class="rv-q"><span>哪件事一直不想開始？卡在哪一步？</span><textarea data-bind="stuck" rows="2">${esc(f.stuck)}</textarea></label>
+      <div class="rv-q"><span>下週只改一個習慣，要改哪個？</span>
+        ${live.length ? `<div class="chips tight">${live.map((h) => `<button type="button" class="chip ${f.habitId === h.id ? 'active' : ''}" data-act="rv-habit" data-v="${h.id}" aria-pressed="${f.habitId === h.id}">${esc(h.title)}</button>`).join('')}</div>` : '<p class="tiny">還沒有開始的習慣，這題可以跳過。</p>'}
+        ${f.habitId ? `<p class="rv-n">最近四週做了 <b>${countDone(app.S.habitLogs, f.habitId, from, app.today)}</b> 次</p>
+        <div class="seg wide">${Object.entries(CHOICE).map(([k, v]) => `<button type="button" class="${f.choice === k ? 'active' : ''}" data-act="rv-choice" data-v="${k}" aria-pressed="${f.choice === k}">${v}</button>`).join('')}</div>
+        <p class="tiny">每週一次的習慣可以這樣看：3 次以上保留，1～2 次縮小或換時間，0 次刪掉。剛開始不到四週，先不用急著決定。</p>` : ''}</div>
+      <button class="btn" data-act="rv-save">存起來</button>`;
+    },
+    actions: {
+      'rv-habit'(el) { const f = F(); const same = f.habitId === el.dataset.v; f.habitId = same ? null : el.dataset.v; f.choice = null; rerender(); },
+      'rv-choice'(el) { F().choice = el.dataset.v; rerender(); },
+      async 'rv-save'() {
+        const f = F(); const wk = A().week;
+        if (f.habitId && !f.choice) { toast('選一下：保留、縮小，還是刪掉'); return; }
+        const h = app.S.habits.find((x) => x.id === f.habitId);
+        const before = reviewOf(wk); const changed = !before || before.habitId !== f.habitId || before.choice !== f.choice;
+        commit((S) => {
+          const p = dayPlanOf(wk, true);
+          p.review = { good: f.good.trim(), stuck: f.stuck.trim(), habitId: h ? h.id : null, habitTitle: h ? h.title : '', choice: h ? f.choice : null };
+          touch(p);
+        });
+        if (h && changed && f.choice === 'shrink') { openSheet('habitEdit', { id: h.id }); toast('已存。把做法改小一點，或換個時間'); return; }
+        closeSheet();
+        if (h && changed && f.choice === 'drop' && h.status !== 'archived' && await askConfirm(`封存「${h.title}」？之後不再出現，過去紀錄會保留。`, { ok: '封存' })) setHabitStatus(h.id, 'archived');
+        toast('回顧存好了');
+      },
+    },
+  },
+
   /* 目標的「更多」：編輯、結束／延續 */
   goalMore: {
     title: () => '目標',
@@ -680,6 +735,7 @@ export const SHEETS = {
       const last = S.meta.lastBackupAt ? S.meta.lastBackupAt.slice(0, 10) : '尚未備份';
       return `<section><h3>基本</h3>
         ${field('稱呼', input('nickname', f.nickname, 'maxlength="20"'))}
+        ${field('純興趣（選填）', input('joyLabel', f.joyLabel, 'maxlength="10" placeholder="例如：跳舞"'), '填了，今天頁會多一個「今天有跳舞」按鈕。只記有做，沒有目標，也不進統計。')}
         ${field('一天從幾點開始', `<select data-bind="dayStartHour" data-type="num">${[0, 1, 2, 3, 4, 5, 6].map((h) => `<option value="${h}" ${Number(f.dayStartHour ?? 4) === h ? 'selected' : ''}>凌晨 ${String(h).padStart(2, '0')}:00${h === 0 ? '（午夜）' : ''}</option>`).join('')}</select>`, '這個時間之前做的事，算前一天。例如 04:00 時，凌晨 1:30 讀完書仍算昨天。改了只影響之後，不會重新分配過去的紀錄。')}
         ${field('時區', `<select data-bind="timezone">${TZS.map((z) => `<option ${z === f.timezone ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
         <button class="btn" data-act="set-save">儲存設定</button></section>
@@ -720,7 +776,7 @@ export const SHEETS = {
       'set-save'() {
         const f = F();
         const dh = Number(f.dayStartHour); const dayStartHour = dh >= 0 && dh <= 6 ? dh : 4;
-        commit((S) => { Object.assign(S.settings, { nickname: (f.nickname || '').trim(), dayStartHour, timezone: f.timezone, catEnabled: !!f.catEnabled, reduceMotion: !!f.reduceMotion, categories: f.categories }); });
+        commit((S) => { Object.assign(S.settings, { nickname: (f.nickname || '').trim(), joyLabel: (f.joyLabel || '').trim(), dayStartHour, timezone: f.timezone, catEnabled: !!f.catEnabled, reduceMotion: !!f.reduceMotion, categories: f.categories }); });
         app.applyPrefs(); app.onDayCheck(true);
         toast('設定已儲存');
       },

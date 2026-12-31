@@ -21,6 +21,7 @@ export function defaultSettings() {
     weekdayMinutes: 60, weekendMinutes: 120, bufferRatio: 0.2,
     reduceMotion: false, catEnabled: true, dayStartHour: 4,
     dailyMin: 2, // 每天至少完成幾件待辦（0＝不設定）
+    joyLabel: '', // 純興趣按鈕的名稱（例：跳舞）；空白＝不顯示。只記有做，不設目標、不進統計
     categories: ['未分類', '正職', '商案', '拍攝', '社群', '生活'],
   };
 }

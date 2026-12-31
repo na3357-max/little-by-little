@@ -227,6 +227,11 @@ export function splitDaily(open, doneCount, min) {
   return { focus: open.slice(0, left), extra: open.slice(left), reached: left === 0 };
 }
 
+/** 某個習慣在 from～to 之間做了幾次（完整和最低版本都算，不分高低） */
+export function countDone(logs, habitId, from, to) {
+  return logs.filter((l) => l.habitId === habitId && l.date >= from && l.date <= to && (l.state === 'full' || l.state === 'minimum')).length;
+}
+
 /** 目標文字裡自己寫的天數（例：「至少 15 天」→ 15）；沒寫或超過當月天數就回傳 null */
 export function targetDays(text, monthLen) {
   const m = /(?:至少|達到|滿|累積)\s*(\d+)\s*天/.exec(text || '');
